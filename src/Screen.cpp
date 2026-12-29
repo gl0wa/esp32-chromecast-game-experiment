@@ -3,6 +3,9 @@
 #include <M5Unified.h>
 
 #include "Config.h"
+#ifdef ATOMCAST_BLE
+#include "BlePad.h"
+#endif
 #include "Controller.h"
 #include "Host.h"
 
@@ -71,6 +74,12 @@ void header(bool online, const Pad& pad) {
   lcd.drawArc(6, 14, 5, 4, 270, 360, mint);
   lcd.drawArc(6, 14, 8, 7, 270, 360, mint);
   label("ATOMCAST", 50, 10, cloud);
+#ifdef ATOMCAST_BLE
+  if (blePadRead().connected) {
+    lcd.fillRoundRect(3, 3, 20, 14, 3, mint);
+    label("P2", 13, 10, navy);
+  }
+#endif
   if (pad.batteryMv > 2500 && pad.batteryMv < 5000) {
     char v[8];
     snprintf(v, sizeof v, "%d.%02dV", pad.batteryMv / 1000, pad.batteryMv % 1000 / 10);
@@ -268,5 +277,11 @@ void drawScreen(const esp32cast::Sender& cast, const esp32cast::ReceiverList& tv
     selection(tv, state);
   }
   if (!cast.playing() && network) label(WiFi.localIP().toString().c_str(), 64, 120, muted);
+#ifdef ATOMCAST_BLE
+  if (const char* status = blePadStatus()) {
+    lcd.fillRect(0, 114, 128, 14, navy);
+    label(status, 64, 120, gold);
+  }
+#endif
   lcd.pushSprite(0, 0);
 }

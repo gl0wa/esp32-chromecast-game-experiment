@@ -157,6 +157,9 @@ The build uses existing USB provisioning for Wi-Fi and the Cast app ID.
 3. Move an Xbox stick when the Atom prompts you. Look for **P2** on its screen.
 4. Open **Reef Rescue**. Player 2 can join an active rescue.
 
+Wake the saved controller to reconnect. Turn it off before pairing a
+replacement.
+
 Both submarines use the left stick to swim, the right stick to aim a
 bubble wand, and the shoulder buttons for boost and sonar. Either player
 can rescue animals, collect pearls, and reach the home shell. The Atom

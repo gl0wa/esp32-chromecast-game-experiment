@@ -6,6 +6,9 @@
 #include <WiFi.h>
 
 #include "Config.h"
+#ifdef ATOMCAST_BLE
+#include "BlePad.h"
+#endif
 #include "Controller.h"
 #include "Host.h"
 #include "Pad.h"
@@ -19,7 +22,7 @@ bool network = false, websocket = false;
 uint32_t retry = 0;
 bool queuedPress = false;
 
-void publishController() {
+void publishController(const Pad &pad2) {
   if (!customConfigured() || !cast.playing()) return;
   // Only mode selection travels over Cast while WebSocket is selected.
   static uint32_t lastMode = 0;
@@ -31,9 +34,8 @@ void publishController() {
     return;
   }
   lastMode = 0;
-  char snapshot[96], json[128];
-  encodePad(snapshot, sizeof snapshot, pad);
-  snprintf(json, sizeof json, R"({"pad":%s})", snapshot);
+  ControllerFrame json;
+  encodeController(json, pad, pad2, false);
   cast.sendMessage(json);
 }
 
@@ -80,7 +82,13 @@ void setup() {
   prefs.begin("atomcast");
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+#ifdef ATOMCAST_BLE
+  // Wi-Fi/BLE radio coexistence requires modem sleep.
+  WiFi.setSleep(true);
+  blePadBegin();
+#else
   WiFi.setSleep(false);
+#endif
   loadSettings(prefs);
   if (customConfigured()) cast.setApplication(settings.appId);
 #ifdef CAST_SHA256
@@ -99,6 +107,14 @@ void setup() {
 
 void loop() {
   M5.update();
+#ifdef ATOMCAST_BLE
+  static bool pairingHold = false;
+  if (M5.BtnA.isReleased()) pairingHold = false;
+  if (!pairingHold && M5.BtnA.pressedFor(2000)) {
+    pairingHold = true;
+    blePadPair();
+  }
+#endif
   static bool inLine = false;
   while (Serial.available()) {
     char c = Serial.read();
@@ -121,8 +137,12 @@ void loop() {
   previous = pad.buttons;
   if (now - sent >= 18) {
     sent = now;
-    publishController();
-    if (websocket || !cast.playing()) publishPad(pad);
+    Pad pad2{};
+#ifdef ATOMCAST_BLE
+    pad2 = blePadRead();
+#endif
+    publishController(pad2);
+    if (websocket || !cast.playing()) publishPads(pad, pad2);
   }
   if (now - draw >= 150) {
     draw = now;

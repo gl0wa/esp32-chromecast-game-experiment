@@ -28,7 +28,7 @@ httpd_handle_t server;
 std::atomic<int> client{-1};
 std::atomic<bool> queued{false};
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
-Pad latest{};
+Pad latest{}, latest2{};
 uint32_t frames = 0, downloads = 0;
 
 esp_err_t asset(httpd_req_t *req) {
@@ -93,13 +93,13 @@ void push(void *) {
   int fd = client.load();
   if (fd >= 0 && httpd_ws_get_fd_info(server, fd) == HTTPD_WS_CLIENT_WEBSOCKET) {
     portENTER_CRITICAL(&mux);
-    Pad p = latest;
+    Pad p = latest, p2 = latest2;
     portEXIT_CRITICAL(&mux);
-    char str[96];
+    ControllerFrame str;
     httpd_ws_frame_t f{};
     f.type = HTTPD_WS_TYPE_TEXT;
     f.payload = (uint8_t *)str;
-    f.len = encodePad(str, sizeof str, p);
+    f.len = encodeController(str, p, p2, true);
     if (httpd_ws_send_frame_async(server, fd, &f) == ESP_OK)
       frames++;
     else {
@@ -143,10 +143,11 @@ bool startHost() {
          route("/controller", nullptr, true);
 }
 
-void publishPad(const Pad &pad) {
+void publishPads(const Pad &pad, const Pad &pad2) {
   if (client < 0) return;
   portENTER_CRITICAL(&mux);
   latest = pad;
+  latest2 = pad2;
   portEXIT_CRITICAL(&mux);
   if (!queued.exchange(true) && httpd_queue_work(server, push, nullptr) != ESP_OK) queued = false;
 }
