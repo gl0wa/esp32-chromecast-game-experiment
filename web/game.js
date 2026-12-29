@@ -285,7 +285,8 @@ const games = [
   ['Magic Garden', '#b6e880', createGarden, 'Rain', 'Sun'],
   ['Tiny Builders', '#ffbc68', createBuild, 'Magnet', 'Guide'],
   ['Moon Buggy', '#b2a1ff', createMoon, 'Jump', 'Boost'],
-  ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint']
+  ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint'],
+  ['Sky Valley 3D', '#79d8f8', createSky3D, 'Magnet', 'Boost']
 ].map(([name, color, create, left, right]) => ({ name, color, world: create(), left, right, points: 0 }));
 let selected = 0,
   playing = false,
@@ -295,9 +296,9 @@ let selected = 0,
   hint = 0;
 let sentScore = 0,
   pulse = 0;
-const cardX = (i) => 268 + (i % 3) * 372;
-const cardY = (i) => (i < 3 ? 230 : 482);
-// The Atom shows the highlighted game (0–5) or active game (6–11).
+const cardX = (i) => (i < 4 ? 193 + i * 298 : 342 + (i - 4) * 298);
+const cardY = (i) => (i < 4 ? 228 : 468);
+// The Atom shows the highlighted game (0–6) or active game (7–13).
 let lastView = -1;
 function reportView(force = false) {
   const view = selected + (playing ? games.length : 0);
@@ -333,9 +334,15 @@ const directions = {
 };
 function moveSelection(dx, dy) {
   sounds.play('pop', 1.15, 0.10);
-  const col = selected % 3;
-  selected =
-    Math.abs(dx) > Math.abs(dy) ? selected - col + ((col + Math.sign(dx) + 3) % 3) : (selected + 3) % 6;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    const start = selected < 4 ? 0 : 4;
+    const len = selected < 4 ? 4 : 3;
+    selected = start + ((selected - start + Math.sign(dx) + len) % len);
+  } else if (selected < 4) {
+    selected = selected === 0 ? 4 : Math.min(6, selected + 3);
+  } else {
+    selected = Math.min(3, selected - 3);
+  }
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -368,7 +375,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (px < 210 && py < 75) leave();
     return;
   }
-  const i = games.findIndex((g, i) => Math.abs(px - cardX(i)) < 170 && Math.abs(py - cardY(i)) < 110);
+  const i = games.findIndex((g, i) => Math.abs(px - cardX(i)) < 142 && Math.abs(py - cardY(i)) < 100);
   if (i >= 0) {
     selected = i;
     enter();
@@ -450,28 +457,29 @@ function shelf() {
     ctx.translate(cardX(i), cardY(i));
     if (active) ctx.scale(1.035, 1.035);
     ctx.save();
-    ctx.translate(0, 9);
-    tile(338, 212, 32, '#102847');
+    ctx.translate(0, 8);
+    tile(278, 196, 26, '#102847');
     ctx.restore();
-    if (active) tile(356, 230, 40, gold);
-    tile(338, 212, 32, cream);
+    if (active) tile(294, 212, 33, gold);
+    tile(278, 196, 26, cream);
     ctx.save();
     ctx.clip();
     ctx.fillStyle = g.color;
-    ctx.fillRect(-169, -106, 338, 154);
-    for (let n = 0; n < 3; n++) oval(0, -34, 74 + n * 38, 74 + n * 38, '#ffffff20');
-    ctx.translate(0, -30 + (active ? 4 * Math.sin(time * 3) : 0));
+    ctx.fillRect(-139, -98, 278, 142);
+    for (let n = 0; n < 3; n++) oval(0, -30, 62 + n * 32, 62 + n * 32, '#ffffff20');
+    ctx.translate(0, -28 + (active ? 3.5 * Math.sin(time * 3) : 0));
+    ctx.scale(0.8, 0.8);
     g.world.icon();
     ctx.restore();
-    label(g.name, 0, 87, 31, ink, 'center');
+    label(g.name, 0, 79, 26, ink, 'center');
     if (g.points) {
-      pill(-159, -96, 92, 36, ink);
-      star(-139, -78, 13);
-      label(g.points, -97, -70, 20, cream, 'center');
+      pill(-130, -90, 82, 32, ink);
+      star(-112, -74, 11);
+      label(g.points, -76, -67, 18, cream, 'center');
     }
     if (active) {
-      oval(142, -80, 24, 24, gold, cream);
-      path('M136 -92 L154 -80 L136 -68Z', ink);
+      oval(116, -74, 21, 21, gold, cream);
+      path('M111 -84 L126 -74 L111 -64Z', ink);
     }
     ctx.restore();
   });

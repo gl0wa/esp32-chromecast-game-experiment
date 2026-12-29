@@ -27,7 +27,7 @@ void feedback(const char *text, bool cast) {
   } else if (!strncmp(text, "view:", 5)) {
     char *end;
     long id = strtol(text + 5, &end, 10);
-    if (end != text + 5 && !*end && id >= 0 && id < 12) {
+    if (end != text + 5 && !*end && id >= 0 && id < 14) {
       view = id;
       viewTime = millis();
     }

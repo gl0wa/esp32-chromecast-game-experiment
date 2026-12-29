@@ -179,16 +179,26 @@ void icon(int game) {
       lcd.fillRoundRect(40, 66, 48, 3, 1, navy);
       for (int x : {48, 56, 64, 72, 80}) lcd.fillCircle(x, 52, 3, cloud);
       break;
+    case 6:
+      // 3D rainbow ring over sunlit hills with a toy glider.
+      lcd.drawEllipse(64, 50, 22, 16, gold);
+      lcd.drawEllipse(64, 50, 19, 13, coral);
+      lcd.fillEllipse(48, 63, 18, 9, green);
+      lcd.fillEllipse(80, 63, 18, 9, mint);
+      lcd.fillTriangle(44, 49, 86, 40, 64, 57, cloud);
+      lcd.fillTriangle(58, 53, 86, 40, 64, 57, sky);
+      break;
   }
 }
 
 void play(const Pad& pad, const String& state) {
   static const char* names[] = {"Little Airplane", "Reef Rescue", "Magic Garden",
-                                "Tiny Builders",   "Moon Buggy",  "Cake Shop"};
-  static const int tint[] = {sky, mint, green, gold, lilac, pink};
+                                "Tiny Builders",   "Moon Buggy",  "Cake Shop",
+                                "Sky Valley 3D"};
+  static const int tint[] = {sky, mint, green, gold, lilac, pink, sky};
   int view = gameView();
-  int game = view % 6;
-  bool menu = view >= 0 && view < 6;
+  int game = view % 7;
+  bool menu = view >= 0 && view < 7;
   int accent = view < 0 ? mint : tint[game];
   if (menu) {
     lcd.fillRoundRect(4, 21, 120, 66, 9, accent);
