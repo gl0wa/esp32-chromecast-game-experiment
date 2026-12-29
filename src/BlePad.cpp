@@ -68,6 +68,13 @@ Pad snapshot() {
 }
 
 enum class Profile : uint8_t { Generic, Xbox, Stadia };
+const char* profileName(Profile profile) {
+  switch (profile) {
+    case Profile::Stadia: return "Stadia";
+    case Profile::Xbox: return "Xbox";
+    default: return "generic HID";
+  }
+}
 struct Peer {
   ble_addr_t address{};
   Profile profile = Profile::Xbox; // The original firmware stored only Xbox peers.
@@ -80,7 +87,8 @@ NimBLEAddress findPairingPad(Profile& profile, const NimBLEAddress* rejected, si
   scan->setInterval(100);
   scan->setWindow(40);
   NimBLEAddress found{};
-  for (auto device : scan->getResults(1200)) {
+  const auto results = scan->getResults(1200);
+  for (auto device : results) {
     if (!device->isConnectable()) continue;
     const auto address = device->getAddress();
     bool skipped = false;
@@ -104,6 +112,8 @@ NimBLEAddress findPairingPad(Profile& profile, const NimBLEAddress* rejected, si
     found = address;
     break;
   }
+  Serial.printf("BLE scan saw %u devices, candidate=%s\n", unsigned(results.getCount()),
+                found.isNull() ? "none" : profileName(profile));
   scan->clearResults();
   return found;
 }
@@ -143,8 +153,12 @@ Profile identify(NimBLEClient& client, Profile fallback) {
 bool subscribeHid(NimBLERemoteService& hid, Profile profile) {
   const auto& characteristics = hid.getCharacteristics(true);
   auto map = hid.getCharacteristic(NimBLEUUID(uint16_t(0x2a4b)));
-  if (!map) return false;
+  if (!map) {
+    Serial.println("BLE HID report map missing");
+    return false;
+  }
   const auto descriptor = map->readValue();
+  Serial.printf("BLE HID report map %u bytes\n", unsigned(descriptor.size()));
   for (auto c : characteristics) {
     if (c->getUUID() != hidReport || !c->canNotify()) continue;
     auto reference = c->getDescriptor(NimBLEUUID(uint16_t(0x2908)));
@@ -152,20 +166,28 @@ bool subscribeHid(NimBLERemoteService& hid, Profile profile) {
     const auto ref = reference->readValue();
     if (ref.size() != 2 || ref.data()[1] != 1) continue;
     HidPad decoder;
-    if (!decoder.load(descriptor.data(), descriptor.size(), ref.data()[0], profile != Profile::Generic))
+    if (!decoder.load(descriptor.data(), descriptor.size(), ref.data()[0], profile != Profile::Generic)) {
+      Serial.printf("BLE HID report %u has no supported gamepad layout\n", unsigned(ref.data()[0]));
       continue;
+    }
     if (c->subscribe(true, [decoder](NimBLERemoteCharacteristic*, uint8_t* bytes, size_t size, bool) {
           Pad p{};
           if (decoder.decode(bytes, size, p)) store(p);
-        }, true))
+        }, true)) {
+      Serial.printf("BLE HID input subscribed to report %u\n", unsigned(ref.data()[0]));
       return true;
+    }
+    Serial.printf("BLE HID report %u subscription failed\n", unsigned(ref.data()[0]));
   }
   return false;
 }
 
 bool subscribe(NimBLEClient &client, Profile profile) {
   auto hid = client.getService(hidService);
-  if (!hid) return false;
+  if (!hid) {
+    Serial.println("BLE HID service missing");
+    return false;
+  }
   bool subscribed = subscribeHid(*hid, profile);
   if (!subscribed && profile == Profile::Xbox) {
     for (auto c : hid->getCharacteristics(true)) {
@@ -180,6 +202,7 @@ bool subscribe(NimBLEClient &client, Profile profile) {
     if (snapshot().connected) return true;
     delay(25);
   }
+  Serial.println("BLE no usable input report received");
   return false;
 }
 
@@ -237,7 +260,11 @@ void worker(void *) {
     // using the saved bond.
     NimBLEDevice::setSecurityAuth(pairing, false, true);
     const auto advertised = address;
-    const bool encrypted = client->connect(address) && secure(*client, address, pairing);
+    if (pairing) Serial.printf("BLE connecting to %s\n", profileName(profile));
+    const bool connected = client->connect(address);
+    const bool encrypted = connected && secure(*client, address, pairing);
+    if (pairing && !connected) Serial.println("BLE connection failed");
+    if (pairing && connected && !encrypted) Serial.println("BLE pairing or encryption failed");
     if (encrypted && pairing && profile != Profile::Xbox) profile = identify(*client, profile);
     const bool ready = encrypted && subscribe(*client, profile);
     if (ready) {
@@ -278,7 +305,10 @@ void blePadBegin() {
 }
 
 void blePadPair() {
-  if (state == State::Idle || state == State::Reconnecting) pairUntil = millis() + pairWindow;
+  if (state == State::Idle || state == State::Reconnecting) {
+    pairUntil = millis() + pairWindow;
+    Serial.println("BLE pairing window open");
+  }
 }
 
 Pad blePadRead() { return state == State::Playing ? snapshot() : Pad{}; }
