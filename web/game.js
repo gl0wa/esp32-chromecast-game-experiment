@@ -162,6 +162,7 @@ function stop() {
   keys.clear();
 }
 function run() {
+  if (onTV) canvas.focus({ preventScroll: true });
   if (running) return;
   running = true;
   if (useWS && location.host) connect();
@@ -370,6 +371,28 @@ const directions = {
   KeyW: [0, -1],
   KeyS: [0, 1]
 };
+// Remotes can supply key without a keyboard scancode. Older receivers can
+// also send Android D-pad codes instead of the usual DOM virtual key codes.
+const remoteKeys = new Map([
+  ['ArrowLeft', 'ArrowLeft'], ['Left', 'ArrowLeft'],
+  ['ArrowRight', 'ArrowRight'], ['Right', 'ArrowRight'],
+  ['ArrowUp', 'ArrowUp'], ['Up', 'ArrowUp'],
+  ['ArrowDown', 'ArrowDown'], ['Down', 'ArrowDown'],
+  ['Enter', 'Enter'], ['NumpadEnter', 'Enter'], ['Select', 'Enter'], ['OK', 'Enter'],
+  ['Escape', 'Escape'], ['Backspace', 'Escape'], ['BrowserBack', 'Escape'],
+  ['GoBack', 'Escape'], ['Back', 'Escape']
+]);
+const remoteCodes = {
+  4: 'Escape', 8: 'Escape', 13: 'Enter', 19: 'ArrowUp', 20: 'ArrowDown',
+  21: 'ArrowLeft', 22: 'ArrowRight', 23: 'Enter', 27: 'Escape',
+  37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 166: 'Escape'
+};
+function keyCode(e) {
+  if (!onTV) return e.code;
+  return remoteKeys.get(e.key) ?? remoteKeys.get(e.code) ??
+    (e.code && e.code !== 'Unidentified' ? e.code :
+      (!e.key || e.key === 'Unidentified' ? remoteCodes[e.keyCode] : undefined));
+}
 function moveSelection(dx, dy) {
   sounds.play('pop', 1.15, 0.10);
   if (Math.abs(dx) > Math.abs(dy)) {
@@ -380,27 +403,41 @@ function moveSelection(dx, dy) {
   }
 }
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'KeyI') {
-    diagnostics = !diagnostics;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const code = keyCode(e);
+  if (code === 'KeyI') {
+    if (!e.repeat) diagnostics = !diagnostics;
     return;
   }
-  if (e.code === 'Escape') {
-    if (playing) leave();
+  if (code === 'Escape') {
+    if (playing) {
+      e.preventDefault();
+      if (!e.repeat) {
+        keys.clear();
+        leave();
+      }
+    }
     return;
   }
-  if (!/^(Arrow(Right|Left|Up|Down)|Key[WASDCJKLU]|Enter|Space)$/.test(e.code)) return;
+  if (!/^(Arrow(Right|Left|Up|Down)|Key[WASDCJKLU]|Enter|Space)$/.test(code)) return;
   e.preventDefault();
-  if (!playing && directions[e.code]) {
-    moveSelection(...directions[e.code]);
+  if (e.repeat) return;
+  if (!playing && directions[code]) {
+    moveSelection(...directions[code]);
     return;
   }
-  keys.add(e.code);
-  if (!playing && ['Enter', 'Space', 'KeyC'].includes(e.code)) enter();
-  else if (e.code === 'Space') edges |= 8;
-  else if (e.code === 'KeyC') edges |= 4;
-});
-addEventListener('keyup', (e) => keys.delete(e.code));
+  if (onTV && code === 'Enter' && playing) {
+    // Some Cast hosts handle Back themselves. OK can also return to the shelf.
+    keys.clear();
+    leave();
+    return;
+  }
+  keys.add(code);
+  if (!playing && ['Enter', 'Space', 'KeyC'].includes(code)) enter();
+  else if (code === 'Space') edges |= 8;
+  else if (code === 'KeyC') edges |= 4;
+}, {capture: onTV});
+addEventListener('keyup', (e) => keys.delete(keyCode(e)));
 addEventListener('blur', () => keys.clear());
 canvas.addEventListener('pointerdown', (e) => {
   const box = canvas.getBoundingClientRect();
@@ -537,14 +574,15 @@ function shelf() {
     ctx.restore();
   });
   const live = connected();
-  if (!diagnostics) label((live ? 'R stick' : 'M / +/-') + '  ' + sounds.status(), 1154, 66, 20, cream, 'center');
+  if (!diagnostics && (live || !onTV))
+    label((live ? 'R stick' : 'M / +/-') + '  ' + sounds.status(), 1154, 66, 20, cream, 'center');
   pill(168, 630, 944, 58, '#112d51');
   oval(204, 659, 8, 8, live ? '#76e4aa' : '#ffb961');
   label(
-    live
-      ? 'Left stick to choose     •     Click to play     •     Hold to return'
-      : onTV
-        ? 'Waiting for the controller…'
+    onTV
+      ? 'Remote D-pad / OK     •     Gamepad left stick / click'
+      : live
+        ? 'Left stick to choose     •     Click to play     •     Hold to return'
         : 'Arrows to choose     •     Enter to play     •     Esc to return',
     649,
     668,
@@ -569,11 +607,11 @@ function draw() {
       label('Playroom', 640, 351, 29, cream, 'center');
       pill(510, 365, 260 * hold, 10, gold);
     } else if (onTV && !connected() && !(g.coop && secondConnected())) {
-      pill(450, 638, 380, 54, ink);
-      label('Waiting for controller', 640, 674, 26, cream, 'center');
+      pill(340, 638, 600, 54, ink);
+      label('Waiting for controller   •   Remote OK for games', 640, 674, 23, cream, 'center');
     } else if (hint > 0 && !diagnostics) {
       const help = connected()
-        ? 'L  ' + g.left + '      R  ' + g.right + '      Hold L3 for games'
+        ? 'L  ' + g.left + '      R  ' + g.right + '      ' + (onTV ? 'Hold L3 or remote OK for games' : 'Hold L3 for games')
         : 'C  ' + g.left + '      Space  ' + g.right + '      Esc for games';
       pill(218, 646, 844, 52, ink);
       label(help, 640, 680, 23, cream, 'center');

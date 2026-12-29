@@ -4,7 +4,8 @@ import vm from 'node:vm';
 
 const ns = 'urn:x-cast:org.atomcast.controller';
 let deliver, tick, now = 0;
-const sockets = [], replies = [];
+const sockets = [], replies = [], listeners = new Map();
+let focusCount = 0;
 class WS {
   static OPEN = 1;
   readyState = WS.OPEN;
@@ -32,12 +33,15 @@ const env = vm.createContext({
   Path2D: class {},
   navigator: { userAgent: 'CrKey' },
   document: {
-    querySelector: () => ({ getContext: () => canvas, addEventListener() {} }),
+    querySelector: () => ({ getContext: () => canvas, addEventListener() {}, focus() { focusCount++; } }),
     createElement: () => ({}), head: { appendChild: script => script.onload() },
   },
   performance: { now: () => now }, location: { host: 'atom.test' },
   requestAnimationFrame() {}, setInterval(fn) { tick = fn; },
-  clearTimeout, addEventListener() {}, WebSocket: WS,
+  clearTimeout, addEventListener(type, callback, options) {
+    if (!listeners.has(type)) listeners.set(type, []);
+    listeners.get(type).push({callback, options});
+  }, WebSocket: WS,
   cast: { framework: {
     CastReceiverContext: { getInstance: () => receiver }, CastReceiverOptions: class {},
     system: { EventType: { SHUTDOWN: 'shutdown' } },
@@ -160,3 +164,37 @@ twoPlayerWS.onmessage({data:JSON.stringify(neutral)});
 step(1/30);
 assert.equal(run('controls.p2'),null);
 console.log('Player 2 Cast and WebSocket input isolation, edges and expiry passed');
+
+// Remote navigation works without a pad or desktop keyboard codes.
+const remote = (event) => {
+  let prevented = false;
+  for (const {callback} of listeners.get('keydown'))
+    callback({preventDefault: () => { prevented = true; }, ...event});
+  return prevented;
+};
+assert.equal(focusCount,1);
+assert(listeners.get('keydown').some(({options})=>options?.capture));
+run('clearInput(); leave(); selected=0; diagnostics=false;');
+draw();
+assert(labels.has('Remote D-pad / OK     •     Gamepad left stick / click'));
+assert(remote({key:'ArrowRight'}));
+assert.equal(run('selected'),1);
+assert(remote({key:'Down',code:'Unidentified'}));
+assert.equal(run('selected'),5);
+assert(remote({key:'Unidentified',keyCode:21}));
+assert.equal(run('selected'),4);
+assert(remote({key:'ArrowRight',repeat:true}));
+assert.equal(run('selected'),4);
+assert(remote({key:'Select'}));
+assert(run('playing'));
+assert(remote({key:'Select',repeat:true}));
+assert(run('playing'));
+assert(remote({key:'OK'}));
+assert(!run('playing'));
+assert(remote({key:'Unidentified',keyCode:23}));
+assert(run('playing'));
+assert(remote({key:'BrowserBack'}));
+assert(!run('playing'));
+assert(!remote({key:'BrowserBack'}),'Back on the shelf stays available to the system');
+assert(!remote({key:'AudioVolumeUp'}));
+console.log('Cast remote D-pad, OK and Back navigation passed');
