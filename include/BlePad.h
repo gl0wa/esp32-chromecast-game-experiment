@@ -3,6 +3,7 @@
 #include "Pad.h"
 
 void blePadBegin();
-void blePadPair();
+bool blePadPair();
+bool blePadPairing();
 Pad blePadRead();
 const char *blePadStatus();

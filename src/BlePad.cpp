@@ -47,8 +47,7 @@ void report(NimBLERemoteCharacteristic *, uint8_t *bytes, size_t size, bool) {
   p.ly = xbox.btnDirUp ? -1000 : xbox.btnDirDown ? 1000 : axis(xbox.joyLVert);
   p.rx = axis(xbox.joyRHori);
   p.ry = axis(xbox.joyRVert);
-  p.buttons = (xbox.btnLS || xbox.btnA) | ((xbox.btnRS || xbox.btnB) << 1) |
-              (xbox.btnLB << 2) | (xbox.btnRB << 3);
+  p.setGamepadButtons(xbox.btnA, xbox.btnB, xbox.btnLS, xbox.btnRS, xbox.btnLB, xbox.btnRB);
   store(p);
 }
 
@@ -280,9 +279,9 @@ void worker(void *) {
       }
       state = State::Playing;
       pairUntil = 0;
-      Serial.println("BLE P2 connected");
+      Serial.println("BLE gamepad connected");
       while (client->isConnected()) delay(100);
-      Serial.println("BLE P2 disconnected");
+      Serial.println("BLE gamepad disconnected");
     }
     if (client->isConnected()) client->disconnect();
     if (pairing && !ready) {
@@ -304,12 +303,16 @@ void blePadBegin() {
   if (xTaskCreate(worker, "ble-pad", 6144, nullptr, 1, nullptr) != pdPASS) state = State::Failed;
 }
 
-void blePadPair() {
+bool blePadPair() {
   if (state == State::Idle || state == State::Reconnecting) {
     pairUntil = millis() + pairWindow;
     Serial.println("BLE pairing window open");
+    return true;
   }
+  return pairingOpen();
 }
+
+bool blePadPairing() { return pairingOpen(); }
 
 Pad blePadRead() { return state == State::Playing ? snapshot() : Pad{}; }
 

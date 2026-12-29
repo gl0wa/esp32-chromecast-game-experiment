@@ -13,5 +13,5 @@ struct Settings {
 };
 extern Settings settings;
 void loadSettings(Preferences &prefs);
-void setupByte(Preferences &prefs, char c);
+void setupByte(Preferences &prefs, char c, bool (*deviceCommand)(const char *));
 bool customConfigured();

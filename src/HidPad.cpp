@@ -168,7 +168,7 @@ bool HidPad::decode(const uint8_t* bytes, size_t length, Pad& pad) const {
   }
   if (pressed(Left) || pressed(Right)) pad.lx = pressed(Right) ? 1000 : -1000;
   if (pressed(Up) || pressed(Down)) pad.ly = pressed(Down) ? 1000 : -1000;
-  pad.buttons = (pressed(StickL) || pressed(A)) | ((pressed(StickR) || pressed(B)) << 1) |
-                (pressed(ShoulderL) << 2) | (pressed(ShoulderR) << 3);
+  pad.setGamepadButtons(pressed(A), pressed(B), pressed(StickL), pressed(StickR),
+                        pressed(ShoulderL), pressed(ShoulderR));
   return true;
 }
