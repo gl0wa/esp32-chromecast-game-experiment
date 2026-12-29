@@ -1,0 +1,282 @@
+:root {
+  --ink: #112f46;
+  --paper: #fffdf6;
+  --line: #c6d0cc;
+  --red: #b8381e;
+  color: var(--ink);
+  background: #f4f3e9;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+}
+header {
+  background: var(--paper);
+  border-bottom: 2px solid;
+}
+nav,
+.hero,
+main {
+  width: min(1060px, 91%);
+  margin: auto;
+}
+nav,
+nav strong,
+.hero,
+h2,
+label {
+  display: flex;
+  align-items: center;
+}
+nav,
+.hero,
+label {
+  justify-content: space-between;
+}
+nav {
+  height: 72px;
+  font-size: 0.9rem;
+}
+nav strong {
+  font-size: 1.55rem;
+  letter-spacing: -0.06em;
+  gap: 10px;
+}
+a {
+  color: inherit;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+nav a {
+  text-decoration: none;
+}
+a:hover,
+summary:hover {
+  color: var(--red);
+}
+.sky {
+  background: linear-gradient(#85d6ee, #c6edf1);
+  border-bottom: 2px solid;
+  overflow: hidden;
+}
+.hero {
+  min-height: 290px;
+  position: relative;
+  padding: 38px 0;
+}
+.hero div {
+  width: 53%;
+  z-index: 1;
+}
+.hero img {
+  position: absolute;
+  width: 58%;
+  right: -6%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+small {
+  font:
+    700 0.8rem ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.085em;
+}
+h1 {
+  font-size: clamp(2rem, 5.1vw, 3.8rem);
+  line-height: 1.06;
+  letter-spacing: -0.065em;
+  margin: 12px 0;
+  font-weight: 850;
+}
+.hero p {
+  max-width: 435px;
+  font-weight: 500;
+  font-size: 1.15rem;
+}
+main {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 24px;
+  padding: 32px 0 60px;
+  align-items: start;
+}
+article,
+#unsupported {
+  background: var(--paper);
+  border: 2px solid;
+  border-radius: 20px;
+  box-shadow: 0 4px var(--ink);
+  padding: clamp(20px, 3vw, 34px);
+}
+.cast,
+#unsupported {
+  grid-column: 1/-1;
+}
+h2 {
+  gap: 12px;
+  font-size: 1.5rem;
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+}
+h2 span {
+  background: #ffcf56;
+  border: 2px solid;
+  border-radius: 50%;
+  font: 800 1.1rem/32px system-ui;
+  min-width: 36px;
+  text-align: center;
+}
+p,
+li,
+details,
+label {
+  margin-top: 16px;
+}
+button,
+input {
+  font: inherit;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  width: 100%;
+  padding: 11px 14px;
+}
+button {
+  color: white;
+  background: var(--ink);
+  font-weight: 750;
+  cursor: pointer;
+  margin-top: 22px;
+  box-shadow: 0 3px #051e30;
+}
+#install {
+  background: var(--red);
+}
+button:hover {
+  filter: brightness(1.2);
+}
+button:disabled,
+input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #097293;
+  outline-offset: 3px;
+}
+summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+details {
+  border-top: 1px dashed var(--line);
+  padding-top: 18px;
+  margin-top: 24px;
+}
+label {
+  font-weight: 650;
+  font-size: 0.92rem;
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+em,
+.hint {
+  font-size: 0.84rem;
+  font-style: normal;
+  color: #476071;
+  font-weight: 450;
+}
+.hint {
+  margin-top: 10px;
+}
+input {
+  padding: 9px 12px;
+  border: 1px solid #728692;
+  color: inherit;
+}
+[role="status"] {
+  font-weight: 650;
+  color: #066352;
+}
+[role="status"]:empty {
+  display: none;
+}
+.error,
+#unsupported {
+  color: var(--red);
+}
+#address {
+  width: auto;
+  padding-inline: 24px;
+}
+ol {
+  padding-left: 22px;
+}
+li {
+  padding-left: 6px;
+}
+code {
+  display: block;
+  background: #e1f3f5;
+  border-radius: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+  .hero p {
+    font-size: 1rem;
+  }
+  .hero {
+    min-height: 240px;
+  }
+}
+@media (max-width: 620px) {
+  nav {
+    height: 60px;
+    font-size: 0.78rem;
+  }
+  nav strong {
+    font-size: 1.25rem;
+  }
+  .hero {
+    display: block;
+    padding: 28px 0 0;
+  }
+  .hero div {
+    width: 100%;
+  }
+  .hero img {
+    position: static;
+    transform: none;
+    width: min(105%, 410px);
+    margin: -12px auto -6px;
+    display: block;
+  }
+  small {
+    font-size: 0.7rem;
+  }
+  h1 {
+    font-size: clamp(1.85rem, 9vw, 3rem);
+  }
+  main {
+    padding-top: 22px;
+  }
+  h2 {
+    font-size: 1.3rem;
+  }
+}

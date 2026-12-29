@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+include/local.h
+__pycache__/
+.DS_Store
+*.bin
+*.elf
+*.log
+.env

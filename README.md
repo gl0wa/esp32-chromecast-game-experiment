@@ -1,5 +1,166 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# AtomCast
 
-# esp32-chromecast-game-experiment
+[**Install AtomCast from your browser**](https://gl0wa.github.io/esp32-chromecast-game-experiment/) · [ESP32 Cast sender library](https://github.com/gl0wa/esp32-cast)
 
-Created in [T3 Code](https://t3.codes).
+A button on an M5Stack AtomS3 launches a Cast Web Receiver over the LAN.
+The Atom serves Little Airplane from flash. The TV renders Canvas 2D. Controller input and
+score feedback use Cast V2 custom messages by default, with a WebSocket
+mode for comparison and desktop testing. There is no desktop launch service.
+
+**Verified on Google TV Streamer** — physical launch of the registered custom receiver,
+TV asset downloads from the Atom and bidirectional gameplay traffic. Battery-only testing remains open.
+
+See [bench results and remaining acceptance checks](docs/results.md),
+[Cast implementation notes](docs/cast.md) and [controller wiring](docs/hardware.md).
+
+## Install from Chrome or Edge
+
+1. Use desktop Chrome or Edge and connect the display-equipped **AtomS3**
+   (ESP32-S3, 8 MiB) with a USB data cable. Back up any existing firmware.
+2. Open the [Web Serial installer](https://gl0wa.github.io/esp32-chromecast-game-experiment/)
+   and select **Install AtomCast**. This replaces the current firmware and
+   may clear settings. Keep the device connected until installation finishes.
+3. Save your 2.4 GHz Wi-Fi settings over USB. Leave the app ID blank for
+   Google's media receiver diagnostic. Check the Atom's address after restart.
+4. [Register your own Cast receiver and test device](#register-little-airplane)
+   to play the game. Return to the installer and save Wi-Fi with the new app ID.
+   You only need to flash once.
+
+GitHub Pages hosts the installer. Your Atom hosts the game. A public GitHub
+repository does not publish an application in Google's Cast directory.
+The installer uses Web Serial for setup, and the game runs without the browser.
+Wi-Fi settings are stored unencrypted on the Atom. Read [security notes](SECURITY.md)
+before installing. This independent experiment is unaffiliated with Google or M5Stack.
+
+## Build from source
+
+Install PlatformIO Core (tested with 6.2.0 on macOS), connect the AtomS3
+by USB and seat it on the original Atom JoyStick. Back up any existing
+firmware first if you need to restore it. The upload replaces the installed app.
+
+```sh
+cp -n include/local.example.h include/local.h
+chmod 600 include/local.h
+pio device list
+```
+
+For a private build, edit the ignored header locally. USB settings take precedence over compiled defaults. Set WIFI_NAME and WIFI_PASSWORD to a
+2.4 GHz network. No TV address is required. Leave CUSTOM_APP_ID
+empty for the Default Media Receiver diagnostic. Never commit the header,
+firmware binaries, serial captures or flash backups. Wi-Fi credentials are
+compiled into the firmware. Use a trusted private network without client isolation.
+
+```sh
+pio run
+pio run -t upload --upload-port /dev/cu.usbmodem101
+pio device monitor -p /dev/cu.usbmodem101 -b 115200
+```
+
+Substitute your actual serial device.
+
+## Choose a display
+
+The Atom scans for video-capable Cast receivers on the LAN at startup.
+The address along the bottom belongs to the Atom itself.
+
+- Move the left stick up/down or left/right and return it to center between steps.
+- Press the left stick (L3) or display to launch on the highlighted device.
+  If **Replace?** appears, press again within six seconds only if you want
+  to interrupt the current app. The Atom remembers the selected Cast ID
+  across restarts even if the device changes IP.
+- Press the right stick (R3) from the menu to rescan. An empty list retries
+  automatically every ten seconds. Check that multicast DNS works between
+  the TV and Atom and that both are on the same LAN.
+- During play, press the display to stop your session and return to the menu.
+  Existing sessions after a reboot require confirmation before replacement.
+
+Discovery lists available displays independently of app registration.
+Each device needs its own test registration for an unpublished receiver.
+
+## Register Little Airplane
+
+1. Reserve the Atom's DHCP lease. Verify that http://ATOM_IP/health
+   and http://ATOM_IP/receiver.html work from the same LAN. Close the
+   browser tab before playing on TV. Only one controller client is served.
+2. In the [Cast SDK Developer Console](https://cast.google.com/publish)
+   add a **new Custom Receiver** and set its URL to
+   `http://ATOM_IP/receiver.html?cast=1` using the numeric address.
+   Keep the app unpublished. Google allows HTTP and NAT addresses for
+   development. Published receivers require HTTPS. The query forces CAF
+   initialization even if the device has an unfamiliar user agent.
+3. Register the target under Cast devices using its Cast serial number.
+   For Android TV use the software Cast serial, which can differ from the
+   chassis serial. Follow [Google's registration guide](https://developers.google.com/cast/docs/registration)
+   for the test device and usage-statistics settings. Wait 15 minutes, check for **Ready for Testing**, then power-cycle
+   the receiver as directed by Google.
+4. Save the eight hex digits of the new Application ID in the installer
+   or use CUSTOM_APP_ID for a private build. Verify **Airplane** on the Atom before pressing.
+   Keep internet available for Google Cast and CAF. The app URL is tied
+   to the Atom's address and must change if that address changes.
+
+## Play
+
+Keep sticks centered during startup. Fly with the left stick, catch extra
+stars with the right-stick kite, use left shoulder for confetti and right
+shoulder for boost. Click the right stick for flight diagnostics. The
+desktop fallback uses arrows or WASD, Space, C and I. The display shows
+the score sent back by the game. RTT measures echo time on the active transport and
+packet age is time since receipt. Neither measures motion-to-photon delay.
+
+## Compare controller transports
+
+Cast V2 uses the existing TLS connection and the app transport ID. The
+receiver listens on `urn:x-cast:org.atomcast.controller`. There is no
+WebSocket in the default TV mode. The game files still come from the Atom.
+Press both joystick switches together to toggle between V2 and WS. The
+Atom and TV diagnostics show the transport. Desktop mode uses WebSocket.
+Serial commands `v` and `w` select the respective modes.
+
+For a timed test, launch the game, close other serial monitors and use
+Python with pyserial installed. The script selects V2, WS, then V2. It
+does not launch the game or relay input. Avoid polling /debug during a run.
+
+```sh
+python3 tests/transports.py --port /dev/cu.usbmodem101 | tee /tmp/atomcast-run.log
+python3 tests/transports.py --log /tmp/atomcast-run.log
+```
+
+See [the Streamer measurements](docs/results.md#controller-transport-comparison).
+The TV reports counts and maximum packet gap every second. Round trips
+are TV-initiated echo probes over the selected transport. Negative RTT
+indicates no completed probe. The summary skips each phase's first report.
+
+## Checks
+
+```sh
+node tests/receiver.mjs
+node --check web/game.js
+# Node 22+, while no TV or browser is using the controller
+node tests/host.mjs ATOM_IP
+```
+
+The host test fetches the actual embedded assets, compares them with the
+working tree, reads 250 updates, checks ping echo and writes then resets
+a test score. GET /debug exposes uptime, heap, asset requests, controller
+frames and score. Do not expose the HTTP or WebSocket service to the internet.
+
+## Build the installer
+
+Use a clean checkout without a local settings header. The public environment
+ignores local defaults. The packaging step additionally rejects local.h.
+The [Pages workflow](.github/workflows/pages.yml) runs tests on pull requests
+and deploys only from main. Use Node 24, PlatformIO 6.2.0 and Python 3.12.
+
+```sh
+npm ci --prefix installer
+npm test --prefix installer
+npm run build --prefix installer
+pio run -e public
+python3 scripts/package.py
+```
+
+The generated site in installer/dist includes a merged image at offset zero
+and its SHA-256 checksum. The game and publisher credentials are independent.
+The protocol tests and discovery fixtures live in [esp32-cast](https://github.com/gl0wa/esp32-cast).
+Original code and artwork are [MIT licensed](LICENSE). Third-party libraries
+retain their own licenses.

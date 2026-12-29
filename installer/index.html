@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>AtomCast · Little Airplane installer</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><svg
+            width="35"
+            height="28"
+            viewBox="0 0 35 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            aria-hidden="true"
+          >
+            <path d="M2 9V5Q2 2 5 2H30Q33 2 33 5V23Q33 26 30 26H20" />
+            <path
+              stroke="#d64626"
+              d="M1 13A14 14 0 0 1 15 27M1 19A8 8 0 0 1 9 27M1 25H3V27"
+            />
+          </svg>
+          AtomCast</strong
+        >
+        <a
+          href="https://github.com/gl0wa/esp32-chromecast-game-experiment"
+          target="_blank"
+          rel="noopener"
+          >Project on GitHub ↗</a
+        >
+      </nav>
+    </header>
+    <section class="sky">
+      <div class="hero">
+        <div>
+          <small>Little Airplane &nbsp; / &nbsp; M5Stack AtomS3</small>
+          <h1>Ready for takeoff?</h1>
+          <p>
+            Turn your AtomS3 and original Atom JoyStick into a flight controller
+            for your Cast TV.
+          </p>
+        </div>
+        <img src="./plane.svg" alt="" />
+      </div>
+    </section>
+    <main>
+      <p id="unsupported" role="alert" hidden>
+        Web Serial is unavailable. Open this page over HTTPS in desktop Chrome
+        or Edge to connect.
+      </p>
+      <article>
+        <h2><span>1</span> Install firmware</h2>
+        <p>
+          Use desktop Chrome or Edge. Connect the AtomS3 with a USB data cable
+          and close any serial monitors.
+        </p>
+        <p>
+          Back up anything you need first. Installation replaces the firmware
+          and may erase settings.
+        </p>
+        <button id="install">Install AtomCast</button>
+        <p role="status" id="install-status"></p>
+        <details>
+          <summary>Port missing or install failed?</summary>
+          <p>
+            Try a different USB cable. For download mode, hold the side reset
+            button until the green light appears, release it and select the new
+            USB port. After flashing, tap reset if needed.
+          </p>
+        </details>
+      </article>
+      <article>
+        <h2><span>2</span> Configure Wi-Fi</h2>
+        <p>
+          Already installed? Start here. Use a trusted 2.4 GHz network on the
+          same LAN as your TV.
+        </p>
+        <form
+          id="settings"
+          autocomplete="off"
+          spellcheck="false"
+          autocapitalize="off"
+        >
+          <label for="ssid">Network name <em>1–32 bytes</em></label>
+          <input id="ssid" required />
+          <label for="password"
+            >Password <em>8–63 bytes or blank for open Wi-Fi</em></label
+          >
+          <input id="password" type="password" autocomplete="new-password" />
+          <label for="appId"
+            >Cast application ID <em>Optional · 8 hex digits</em></label
+          >
+          <input id="appId" placeholder="Leave blank on first setup" />
+          <p class="hint">
+            Blank runs the Default Media Receiver diagnostic only. To play,
+            complete step 3.
+          </p>
+          <button>Save to AtomS3</button>
+          <p role="status" id="save-status"></p>
+          <p class="hint">
+            Sent over USB and saved on the AtomS3. This page doesn’t store your
+            credentials.
+          </p>
+        </form>
+      </article>
+      <article class="cast">
+        <h2><span>3</span> Register your TV and game</h2>
+        <p>
+          After reboot, read the Atom’s address on its display or check it over
+          USB. Reserve this address in your router so the game URL stays valid.
+        </p>
+        <button id="address">Check address</button>
+        <p role="status" id="address-status"></p>
+        <ol>
+          <li>
+            In the
+            <a
+              href="https://cast.google.com/publish"
+              target="_blank"
+              rel="noopener"
+              >Cast SDK Developer Console ↗</a
+            >, create your own <b>Custom Receiver</b>. Keep it unpublished. Use
+            this URL with the Atom’s numeric address
+            <code
+              >http://<span id="ip">ATOM_IP</span>/receiver.html?cast=1</code
+            >
+          </li>
+          <li>
+            Register the TV under Cast devices with its Cast serial number. For
+            Android TV use the software Cast serial. Follow
+            <a
+              href="https://developers.google.com/cast/docs/registration"
+              target="_blank"
+              rel="noopener"
+              >Google’s test device instructions ↗</a
+            >
+            for usage statistics. Allow 15 minutes, check for
+            <b>Ready for Testing</b> and power-cycle the TV or streamer.
+          </li>
+          <li>
+            Enter Wi-Fi details again in step 2, add the new application ID and
+            save. Keep internet access on and client isolation off. Center the
+            sticks at startup, select the TV with the left stick and press the
+            display to fly.
+          </li>
+        </ol>
+      </article>
+      <p class="hint"><a href="./firmware.sha256">Firmware SHA-256</a> · <a href="./licenses.txt">Licenses</a></p>
+    </main>
+  </body>
+</html>
