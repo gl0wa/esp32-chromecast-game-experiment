@@ -120,6 +120,11 @@ shows Wi-Fi signal and, when the reading is plausible, battery voltage.
 
 ![AtomCast Playroom with eight illustrated game choices](docs/playroom.png)
 
+In the Cast receiver, use the TV remote’s **D-pad** to highlight a game
+and **OK** to open it. During play, **OK** or **Back** returns to the
+Playroom. Some TVs capture Back before the receiver sees it. The gamepad or
+Atom JoyStick still controls the games.
+
 Keep the sticks centered during startup. Launch AtomCast once, then tilt
 the left stick to highlight a picture on the TV. Center it between moves.
 **Press L3 (or A on a headless gamepad) to play. Hold that button for one
