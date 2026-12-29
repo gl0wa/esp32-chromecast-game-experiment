@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310">
+  <defs>
+    <path id="cloud" d="M0 40Q3 19 24 23C28 -6 72 -9 79 21Q105 16 107 40Z" fill="#fffdf6"/>
+    <path id="spark" d="M0 -16Q2 -2 12 0Q2 2 0 16Q-2 2 -12 0Q-2 -2 0 -16" fill="#fffdf6" stroke="#112f46" stroke-width="2"/>
+  </defs>
+  <circle cx="426" cy="139" r="115" fill="#ffcf56"/>
+  <use href="#cloud" transform="translate(443 71) scale(1.7)"/>
+  <use href="#cloud" transform="translate(76 36) scale(.8)"/>
+  <use href="#cloud" transform="translate(85 226) scale(1.45)"/>
+  <path d="M7 221C151 216 85 102 49 151S125 227 221 160" fill="none" stroke="#112f46" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 10"/>
+  <g transform="rotate(-13 340 160)" stroke="#112f46" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g fill="#112f46">
+      <path d="M374 187L396 225M410 185L396 225" fill="none"/>
+      <circle cx="396" cy="225" r="16"/>
+      <circle cx="396" cy="225" r="6" fill="#fffdf6"/>
+      <ellipse cx="474" cy="145" rx="8" ry="62" transform="rotate(12 474 145)"/>
+    </g>
+    <path d="M341 140L277 42Q275 37 287 37H314Q327 37 332 45L422 136Z" fill="#ef5432"/>
+    <path d="M297 70H355L370 85H308Z" fill="#fffdf6" stroke="none"/>
+    <path d="M313 135Q328 83 373 91Q406 96 417 132" fill="#4297b3"/>
+    <path d="M349 99L361 125M370 100L380 120" stroke="#fffdf6" stroke-width="7"/>
+    <path d="M207 157L174 98Q171 92 181 92H208Q218 92 225 101L254 136L396 120Q459 114 468 148Q471 181 422 194Q358 209 207 157Z" fill="#ef5432"/>
+    <path d="M226 156Q364 180 460 148Q464 167 444 178Q375 214 226 156" fill="#fffdf6" stroke="none"/>
+    <path d="M429 122Q448 149 427 192" fill="none"/>
+    <path d="M469 137Q502 148 469 159Z" fill="#ffcf56"/>
+    <path d="M231 145L177 158Q159 165 186 169H232Q249 167 252 155" fill="#ef5432"/>
+    <path d="M406 160L309 252Q303 258 289 258H256Q244 258 251 248L318 162Q323 156 336 156H401Q411 156 406 160Z" fill="#ef5432"/>
+    <path d="M270 227L283 210H349L331 227Z" fill="#fffdf6" stroke="none"/>
+    <path d="M503 115Q512 145 494 177M445 81L449 68M453 85L461 78" stroke-width="3" fill="none"/>
+  </g>
+  <use href="#cloud" transform="translate(466 226) scale(1.48)"/>
+  <use href="#spark" x="146" y="106"/>
+  <use href="#spark" x="560" y="171"/>
+  <use href="#spark" transform="translate(534 191) scale(.6)"/>
+</svg>

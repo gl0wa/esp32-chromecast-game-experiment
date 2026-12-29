@@ -1,0 +1,35 @@
+// Node 22+. Run only while the TV is disconnected. This occupies the controller slot.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const host=process.argv[2];
+assert(host,'pass the Atom IP');
+const url='http://'+host;
+for(const file of ['receiver.html','game.js','style.css']){
+  const r=await fetch(url+'/'+file+'?cast=1');
+  assert.equal(r.status,200);
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()),await readFile(new URL('../web/'+file,import.meta.url)));
+}
+const ws=new WebSocket('ws://'+host+'/controller');
+const timer=setTimeout(()=>{throw Error('controller timeout')},12000);
+let frames=0,echo=false,start;
+ws.onopen=()=>{
+  start=performance.now();
+  ws.send('ping:123');
+  ws.send('score:42');
+};
+ws.onmessage=async({data})=>{
+  if(data==='ping:123'){echo=true;return;}
+  const pad=JSON.parse(data);
+  assert.equal(pad.length,7);
+  assert(pad.slice(0,4).every(n=>Number.isInteger(n)&&Math.abs(n)<=1000));
+  if(++frames===250){
+    const hz=frames*1000/(performance.now()-start);
+    const debug=await (await fetch(url+'/debug')).json();
+    assert.equal(debug.stars,42);
+    assert(echo);
+    console.log({hz,debug,pad});
+    ws.send('score:0');
+    ws.close();
+    clearTimeout(timer);
+  }
+};
