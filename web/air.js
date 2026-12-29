@@ -93,6 +93,7 @@ function createAir() {
   }
   spawn();
   function update(dt, p) {
+    if (p.b && !boost) sounds.play('whoosh', 1.15, 0.65);
     boost = p.b;
     const speed = boost ? 455 : 208;
     distance += dt * speed;
@@ -105,6 +106,7 @@ function createAir() {
         ? null
         : { x: clamp(x + p.u * 235, 36, 1244), y: clamp(y + p.v * 205, 36, 684) };
     if ((p.a || p.pressA) && magnet <= 0) {
+      if (p.pressA) sounds.play('whoosh', 0.85, 0.80);
       magnet = 1;
       burst(x, y, 30);
     }
@@ -129,10 +131,12 @@ function createAir() {
         if (!hit) continue;
         burst(o.x, o.y, 24);
         if (o.kind === 'balloon') {
+          sounds.play('pop', 1.25, 0.10);
           score += 3;
           continue;
         }
         if (o.kind === 'letter') {
+          sounds.play('click', 1.2, 0.12);
           mail = true;
           score++;
           continue;
@@ -140,11 +144,13 @@ function createAir() {
         if (o.kind === 'house') mail = false;
         score += stage + 1;
         if (++progress === routes[stage][5]) {
+          sounds.play('party', 1, 0.8);
           party = 2;
           items.length = 0;
           burst(640, 320, 90);
           break;
         }
+        sounds.play('spark', 1 + stage * 0.1, 0.12);
       }
       if (!party) {
         if (stage === 2) {

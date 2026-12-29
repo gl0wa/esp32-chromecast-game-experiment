@@ -27,6 +27,7 @@ jobs:
         run: |
           node --check web/game.js
           node tests/receiver.mjs
+          node tests/audio.mjs
           npm ci --prefix installer
           npm test --prefix installer
           npm run build --prefix installer

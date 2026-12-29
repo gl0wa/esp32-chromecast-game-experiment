@@ -68,12 +68,16 @@ function createBuild() {
       dwell += dt;
       if (magnet || dwell > .14) {
         x = tx; y = ty; dwell = 0;
-        if (held < 0) held = next;
-        else {
+        if (held < 0) {
+          held = next;
+          sounds.play('click', 1, 0.15);
+        } else {
           placed.add(held);
           held = -1;
           score++;
           const done = placed.size === 6;
+          if (done) sounds.play('party', 0.9, 0.8);
+          else sounds.play('thunk', 0.95 + placed.size * 0.03, 0.18);
           burst(x,y+64,done ? 66 : 13);
           if (placed.size%3 === 0) pause = done ? 2.7 : .65;
           if (done) { burst(760,354,40); burst(1060,354,40); }

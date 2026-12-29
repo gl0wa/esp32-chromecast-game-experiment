@@ -12,6 +12,8 @@ extern const char html[] asm("_binary_web_receiver_html_start");
 extern const char js[] asm("_binary_web_game_js_start");
 extern const char css[] asm("_binary_web_style_css_start");
 
+extern const char audioJS[] asm("_binary_web_audio_js_start");
+extern const char clipsJS[] asm("_binary_web_clips_js_start");
 extern const char airJS[] asm("_binary_web_air_js_start");
 extern const char reefJS[] asm("_binary_web_reef_js_start");
 extern const char gardenJS[] asm("_binary_web_garden_js_start");
@@ -127,6 +129,7 @@ bool startHost() {
     return httpd_register_uri_handler(server, &u) == ESP_OK;
   };
   return route("/receiver.html", html) && route("/game.js", js) && route("/style.css", css) &&
+         route("/audio.js", audioJS) && route("/clips.js", clipsJS) &&
          route("/air.js", airJS) &&
          route("/reef.js", reefJS) &&
          route("/garden.js", gardenJS) &&
