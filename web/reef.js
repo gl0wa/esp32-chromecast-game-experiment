@@ -1,11 +1,15 @@
 function createReef() {
-  const c = ctx, pi = Math.PI, tau = pi * 2, {sin, cos, hypot} = Math;
+  let c = ctx;
+  const pi = Math.PI, tau = pi * 2, {sin, cos, hypot} = Math;
   const ink = '#103552', white = '#fffde9', sun = '#ffdc50';
   const home = {x: 1080, y: 522};
-  const sub = {x: 202, y: 338, dx: 0, dy: 0, face: 1};
-  const wand = {x: sub.x, y: sub.y};
+  function makeSub(y) {
+    return {x:202, y, dx:0, dy:0, face:1, wand:{x:202,y}, pulse:-1, boost:false};
+  }
+  const first = makeSub(338);
+  let second = null, absent = 0;
   const friends = [], pops = [];
-  let t = 0, round = 0, stage, goals, pulse = -1, party = 0, boost = false;
+  let t = 0, round = 0, stage, goals, party = 0;
 
   function begin(next) {
     stage = next;
@@ -15,7 +19,7 @@ function createReef() {
       [[311,291],[564,523],[1030,170]]
     ];
     goals = stage < 2 ? sites[(round + stage) % sites.length].map(([x,y],i) =>
-      ({x,y,kind:(i + round) % 3})) : stage === 2 ? [home] : [];
+      ({x,y,baseY:y,kind:(i + round) % 3, gold:next === 1 && i === round % 3})) : stage === 2 ? [home] : [];
     if (stage === 3) party = 3.5;
   }
   begin(0);
@@ -27,11 +31,10 @@ function createReef() {
     }
   }
 
-  function update(dt,p) {
-    t += dt;
-    if ((p.a || p.pressA) && !boost) sounds.play('whoosh', 0.8, 0.65);
-    boost = p.a || p.pressA;
-    const speed = boost ? 489 : 307, k = 1-Math.exp(-10*dt);
+  function steer(sub,p,dt,k) {
+    if ((p.a || p.pressA) && !sub.boost) sounds.play('whoosh', 0.8, 0.65);
+    sub.boost = p.a || p.pressA;
+    const speed = sub.boost ? 489 : 307;
     const scale = speed / Math.max(1,hypot(p.x,p.y));
     sub.dx += (scale*p.x-sub.dx)*k;
     sub.dy += (scale*p.y-sub.dy)*k;
@@ -39,12 +42,31 @@ function createReef() {
     sub.y = clamp(sub.y + sub.dy*dt,119,606);
     if (Math.abs(sub.dx)>40) sub.face = Math.sign(sub.dx);
     const reach = 184 / Math.max(1,hypot(p.u,p.v));
-    wand.x = clamp(sub.x + p.u*reach,22,1258);
-    wand.y = clamp(sub.y + p.v*reach,94,640);
-    if (pulse >= 0 && (pulse += dt) > .84) pulse = -1;
-    if ((p.pressB || p.b) && pulse < 0) {
+    sub.wand.x = clamp(sub.x + p.u*reach,22,1258);
+    sub.wand.y = clamp(sub.y + p.v*reach,94,640);
+    if (sub.pulse >= 0 && (sub.pulse += dt) > .84) sub.pulse = -1;
+    if ((p.pressB || p.b) && sub.pulse < 0) {
       sounds.play('sonar', 1, 0.80);
-      pulse = 0;
+      sub.pulse = 0;
+    }
+  }
+  function reaches(sub,g) {
+    const d = hypot(sub.x-g.x,sub.y-g.y);
+    if (stage === 2) return d <= 103;
+    return d <= 84 || hypot(sub.wand.x-g.x,sub.wand.y-g.y) <= 58 || d <= sub.pulse*296;
+  }
+  function update(dt,p) {
+    t += dt;
+    const k = 1-Math.exp(-10*dt);
+    steer(first,p,dt,k);
+    if (p.p2) {
+      if (!second) second = makeSub(first.y > 285 ? 204 : 370);
+      absent = 0;
+      steer(second,p.p2,dt,k);
+    } else if (second && (absent += dt) >= .15) {
+      // Keep P2 visible across brief input gaps, but only live pads can rescue.
+      second = null;
+      for (const f of friends) f.pilot = first;
     }
 
     for (let i=pops.length-1;i>=0;i--) {
@@ -52,10 +74,13 @@ function createReef() {
       q.x += q.dx*dt; q.y += q.dy*dt;
       if ((q.life -= dt) <= 0) pops.splice(i,1);
     }
+    first.tail = null;
+    if (second) second.tail = null;
     friends.forEach((f,i) => {
-      const lead = i ? friends[i-1] : sub;
+      const lead = f.pilot.tail || f.pilot;
+      f.pilot.tail = f;
       const dx = lead.x-f.x, dy = lead.y-f.y, d = hypot(dx,dy);
-      const follow = Math.max(0,1-(i ? 74 : 109)/Math.max(d,1));
+      const follow = Math.max(0,1-(lead === f.pilot ? 109 : 74)/Math.max(d,1));
       const a = i*tau/3 + 2*t;
       const x = stage === 3 ? home.x+cos(a)*131 : f.x+dx*follow;
       const y = stage === 3 ? home.y-68+sin(a)*84 : f.y+dy*follow;
@@ -71,12 +96,16 @@ function createReef() {
       return;
     }
     for (let i=goals.length-1;i>=0;i--) {
-      const g = goals[i], d = hypot(sub.x-g.x,sub.y-g.y);
-      if (d > (stage === 2 ? 103 : 84) && (stage === 2 ||
-          (hypot(wand.x-g.x,wand.y-g.y)>58 && d>pulse*296))) continue;
-      if (!stage) friends.push({...g,face:-1});
+      const g = goals[i];
+      if (stage === 1) {
+        const offset = (round % 3 + 1) * 9;
+        g.y = g.baseY + sin(t * 1.65 + g.x) * offset;
+      }
+      const pilot = reaches(first,g) ? first : p.p2 && reaches(second,g) ? second : null;
+      if (!pilot) continue;
+      if (!stage) friends.push({...g,face:-1,pilot});
       burst(g.x,g.y,stage === 2 ? 54 : 16);
-      score += [10,5,25][stage];
+      score += g.gold ? 10 : [10,5,25][stage];
       if (stage === 0) sounds.play('bubble', 1.1, 0.13);
       else if (stage === 1) sounds.play('spark', 1.25, 0.13);
       else sounds.play('party', 0.95, 0.8);
@@ -160,20 +189,45 @@ function createReef() {
       smile(0,1); oval(-9,-21,6,3,'#ffe0f5');
     }
   }
-  function submarine() {
+  function submarine(sub=first) {
+    const pink = sub === second;
     path([-13,-24,-13,-45,1,-45],null,ink,13);
-    path([-13,-24,-13,-45,1,-45],null,sun,7);
+    path([-13,-24,-13,-45,1,-45],null,pink ? '#ffa6e4' : sun,7);
     oval(2,-45,4,8,'#ff7041',ink,3);
-    oval(-57,0,6,5+Math.abs(sin(t*(boost?32:17)))*19,'#ff7249',ink,3);
-    oval(-47,0,10,12,sun,ink,4);
-    oval(0,0,51,34,grad(-34,66,'#fff488','#ffcd29','#ff872d'),ink,4);
-    oval(10,0,27,27,'#ed7640',ink,3);
+    oval(-57,0,6,5+Math.abs(sin(t*(sub.boost?32:17)))*19,'#ff7249',ink,3);
+    oval(-47,0,10,12,pink ? '#ffa6e4' : sun,ink,4);
+    oval(0,0,51,34,pink ? grad(-34,66,'#ffd7fa','#ff73ce','#9a57e9') :
+      grad(-34,66,'#fff488','#ffcd29','#ff872d'),ink,4);
+    oval(10,0,27,27,pink ? '#b153ba' : '#ed7640',ink,3);
     oval(10,0,22,22,grad(-21,45,'#adfffb','#49ccf5'),ink,3);
     eye(5,-3,3.8); eye(21,-3,3.8); smile(13,4);
     oval(2,-14,6,2.5,white,null,0,-.55);
-    oval(-28,9,14,7,'#ff7840',ink,3,-.25);
+    oval(-28,9,14,7,pink ? '#b153ba' : '#ff7840',ink,3,-.25);
     oval(-26,-15,9,3,white,null,0,-.3);
     oval(50,0,6,11,white,ink,3);
+  }
+  function drawSub(sub) {
+    const {boost,wand} = sub;
+    for (let i=0;i<(boost ? 15 : 6);i++) {
+      const a = (i*.37+t*1.3)%1;
+      bubble(sub.x-sub.face*(60+a*(boost ? 137 : 64)),sub.y-35*a+sin(i*7+t)*8,3+6*a);
+    }
+    if (hypot(wand.x-sub.x,wand.y-sub.y)>46) {
+      path([sub.x,sub.y,wand.x,wand.y],null,sub === second ? '#ffc6f5bb' : '#ffeaa287',4);
+      bubble(wand.x,wand.y,26,true);
+      star(wand.x,wand.y,11,sub === second ? '#ffa6e4' : sun);
+    }
+    at(sub.x,sub.y+4*sin(3*t),1,()=>submarine(sub),sub.face*sub.dy*.00072,sub.face);
+  }
+  function badgeY(sub) {
+    return sub.y+(sub.y > 565 ? -76 : 58);
+  }
+  function badge(sub,offset) {
+    const x = sub.x+offset, y = badgeY(sub);
+    oval(x,y,24,17,ink,sub === second ? '#ffa6e4' : sun,2);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 20px sans-serif'; c.fillStyle = white;
+    c.fillText(sub === second ? 'P2' : 'P1',x,y+1);
   }
 
   function coral(color) {
@@ -219,28 +273,10 @@ function createReef() {
   function sea() {
     c.fillStyle = grad(0,720,'#45e5df','#078cc3','#104580');
     c.fillRect(0,0,1280,720);
-    const ray = grad(0,517,'#d7ffec4d','#d7ffff00');
-    for(let i=0;i<10;i++) {
-      const x = i*178+32*sin(t*.4+i);
-      path([x,0,x+28+i%3*26,0,x-105,520,x-291,520],ray);
-    }
-    for(let i=0;i<28;i++) oval(i*50,7+sin(i+t)*7,47,12,'#eefffc38');
-    for(let i=0;i<14;i++) {
-      const x = (1490+(i%7)*41-((t*42+Math.floor(i/7)*782)%1850));
-      const y = 214+Math.floor(i/7)*204+38*sin(i*7+t*.9);
-      oval(x,y,15,7,'#004b8060');
-      path([x+9,y,x+24,y+7,x+24,y-7],'#004b8060');
-    }
     for(let i=0;i<21;i++) {
       const x = i*69, h = 132+58*cos(i*1.41)+145*Math.pow(Math.abs(x-640)/700,4);
       oval(x,673,103,h,'#085885');
       if(i%3===0) at(x,666-h*.8,.74,()=>kelp(168+i,'#085885'));
-    }
-    for(let i=0;i<47;i++) {
-      const x = (i*229)%1280+10*sin(t+i);
-      const y = 701-((i*137+t*(12+i%7*4))%730);
-      if(i%4===0) bubble(x,y,4+i%8);
-      else oval(x,y,2,2,'#defffe88');
     }
     c.beginPath(); c.moveTo(0,577);
     c.bezierCurveTo(348,695,822,520,1280,588);
@@ -262,6 +298,31 @@ function createReef() {
         star(-31,19,24,'#ff9762',5);
       });
     }
+  }
+
+  let scenery;
+  function drawSea() {
+    if (scenery === undefined) scenery = cacheScenery(sea, cached => { c = cached || ctx; });
+    if (scenery) c.drawImage(scenery,0,0);
+    else sea();
+    const ray = grad(0,517,'#d7ffec4d','#d7ffff00');
+    for(let i=0;i<10;i++) {
+      const x = i*178+32*sin(t*.4+i);
+      path([x,0,x+28+i%3*26,0,x-105,520,x-291,520],ray);
+    }
+    for(let i=0;i<28;i++) oval(i*50,7+sin(i+t)*7,47,12,'#eefffc38');
+    for(let i=0;i<14;i++) {
+      const x = (1490+(i%7)*41-((t*42+Math.floor(i/7)*782)%1850));
+      const y = 214+Math.floor(i/7)*204+38*sin(i*7+t*.9);
+      oval(x,y,15,7,'#004b8060');
+      path([x+9,y,x+24,y+7,x+24,y-7],'#004b8060');
+    }
+    for(let i=0;i<47;i++) {
+      const x = (i*229)%1280+10*sin(t+i);
+      const y = 701-((i*137+t*(12+i%7*4))%730);
+      if(i%4===0) bubble(x,y,4+i%8);
+      else oval(x,y,2,2,'#defffe88');
+    }
     at(home.x,home.y,1,shell);
   }
   function hud() {
@@ -281,8 +342,9 @@ function createReef() {
   }
   function draw() {
     c.save(); c.lineJoin = c.lineCap = 'round';
-    sea();
-    if (pulse>=0) oval(sub.x,sub.y,pulse*296,pulse*296,null,'#d3ffdb98',4);
+    drawSea();
+    if (first.pulse>=0) oval(first.x,first.y,first.pulse*296,first.pulse*296,null,'#d3ffdb98',4);
+    if (second && second.pulse>=0) oval(second.x,second.y,second.pulse*296,second.pulse*296,null,'#ffc6f5bb',4);
     for (const g of goals) {
       if(stage === 2) continue;
       at(g.x,g.y+sin(2*t+g.kind)*6,1,()=>{
@@ -292,27 +354,27 @@ function createReef() {
         } else {
           const r = 37+sin(4*t)*4;
           oval(0,0,r,r,'#fff68548',sun,2);
-          oval(0,0,23,23,grad(-21,44,white,'#ffe0f0','#c7a6fd'),white,3);
+          oval(0,0,23,23,g.gold ? grad(-21,44,white,sun,'#ff9945') :
+            grad(-21,44,white,'#ffe0f0','#c7a6fd'),white,3);
           oval(-7,-8,7,5,'white');
           star(21,-22,13,white);
         }
       });
     }
     friends.forEach((f,i)=>at(f.x,f.y+6*sin(3*t+i),.91,()=>animal(f.kind,i),0,f.face));
-    for (let i=0;i<(boost ? 15 : 6);i++) {
-      const a = (i*.37+t*1.3)%1;
-      bubble(sub.x-sub.face*(60+a*(boost ? 137 : 64)),sub.y-35*a+sin(i*7+t)*8,3+6*a);
-    }
-    if (hypot(wand.x-sub.x,wand.y-sub.y)>46) {
-      path([sub.x,sub.y,wand.x,wand.y],null,'#ffeaa287',4);
-      bubble(wand.x,wand.y,26,true);
-      star(wand.x,wand.y,11,sun);
-    }
-    at(sub.x,sub.y+4*sin(3*t),1,submarine,sub.face*sub.dy*.00072,sub.face);
+    drawSub(first);
+    if (second) drawSub(second);
     for (const q of pops) {
       const r = 11*Math.sqrt(q.life);
       if(q.i%3) star(q.x,q.y,r,q.i%2 ? sun : white,5);
       else bubble(q.x,q.y,r);
+    }
+    if (second) {
+      const gap = first.x-second.x;
+      const overlap = Math.abs(badgeY(first)-badgeY(second)) < 38 ? Math.max(0,52-Math.abs(gap)) : 0;
+      const offset = gap < 0 ? -overlap/2 : overlap/2;
+      badge(first,offset);
+      badge(second,-offset);
     }
     hud(); c.restore();
   }

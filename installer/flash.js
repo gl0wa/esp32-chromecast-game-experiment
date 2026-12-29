@@ -1,22 +1,59 @@
 import { ESPLoader, Transport } from "esptool-js";
 import { SetupError } from "./serial.js";
 
-export async function flash(port, status) {
-  status("Loading firmware…");
-  const response = await fetch("./firmware.bin", { cache: "no-store" });
+// Native USB IDs identify the ESP32-S3, not the board or attached controls.
+const profiles = new Map([
+  ["atoms3", "firmware"],
+  ["atoms3-ble", "firmware-ble"],
+  ["headless", "firmware-headless"],
+  ["devkit", "firmware-devkit"],
+]);
+
+function isS3Image(data, start) {
+  return (
+    data[start] === 0xe9 &&
+    data[start + 3] >> 4 === 3 && // 8 MiB
+    data[start + 12] === 9 &&
+    data[start + 13] === 0
+  );
+}
+
+async function download(name) {
+  const invalid = new SetupError(
+    "Firmware is missing or invalid for the selected board. Reload and try again.",
+  );
+  const [response, checksum] = await Promise.all(
+    ["bin", "sha256"].map((ext) =>
+      fetch(`./${name}.${ext}`, { cache: "no-store" }),
+    ),
+  ).catch(() => {
+    throw invalid;
+  });
+  if (!response.ok || !checksum.ok) throw invalid;
+
   const data = new Uint8Array(await response.arrayBuffer());
-  // Merged image begins with the ESP32-S3 bootloader (chip ID 9).
+  // Only install the merged USB image. The raw OTA file has no bootloader.
   if (
-    !response.ok ||
-    data.length <= 0x10000 ||
-    data[0] !== 0xe9 ||
-    data[12] !== 9 ||
-    data[13] !== 0 ||
-    data[0x10000] !== 0xe9
+    data.length < 0x10000 + 0x120 + 32 ||
+    data.length > 0x340000 ||
+    !isS3Image(data, 0) ||
+    !isS3Image(data, 0x10000) ||
+    new DataView(data.buffer).getUint32(0x10020, true) !== 0xabcd5432
   )
-    throw new SetupError(
-      "AtomS3 firmware is missing or invalid. Reload this page and try again.",
-    );
+    throw invalid;
+
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  const hex = Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
+  if ((await checksum.text()).trim() !== `${hex}  ${name}.bin`) throw invalid;
+  return data;
+}
+
+export async function flash(port, status, profile) {
+  const name = profiles.get(profile);
+  if (!name)
+    throw new SetupError("Select the board and controls you have connected.");
+  status("Loading and checking firmware…");
+  const data = await download(name);
 
   const transport = new Transport(port);
   const loader = new ESPLoader({
@@ -25,12 +62,29 @@ export async function flash(port, status) {
     terminal: { clean() {}, write() {}, writeLine() {} },
   });
   try {
-    status("Connecting to the bootloader…");
-    await loader.main();
-    if (loader.chip.CHIP_NAME !== "ESP32-S3")
+    status("Connecting to the ESP32-S3 bootloader…");
+    try {
+      await loader.main();
+    } catch {
+      const steps =
+        profile === "devkit"
+          ? "Use native USB. Hold BOOT, tap RESET, then release BOOT."
+          : "Hold the side reset button until the green light appears, then release it.";
       throw new SetupError(
-        "Wrong chip. Select the ESP32-S3 port on your AtomS3.",
+        `Cannot connect to the ESP32-S3 bootloader. Close serial monitors. ${steps} Retry and select the new USB port.`,
       );
+    }
+    if (loader.chip.CHIP_NAME !== "ESP32-S3")
+      throw new SetupError("Wrong chip. Select the connected ESP32-S3 board.");
+
+    // An unrecognized flash ID returns undefined. The user must choose the
+    // physical 8 MiB board explicitly even when capacity detection succeeds.
+    const size = await loader.detectFlashSize();
+    if (size && loader.flashSizeBytes(size) < 8 * 1024 * 1024)
+      throw new SetupError(
+        `Detected ${size} flash. This firmware requires at least 8 MB.`,
+      );
+
     await loader.writeFlash({
       fileArray: [{ data, address: 0 }],
       flashSize: "keep",
@@ -48,7 +102,7 @@ export async function flash(port, status) {
     try {
       await loader.after("hard_reset");
     } catch {
-      return "Installed. Unplug and reconnect the AtomS3 to start it.";
+      return "Installed. Unplug and reconnect the board to start it.";
     }
     return "Installed. Wait for startup, then set up Wi-Fi.";
   } finally {

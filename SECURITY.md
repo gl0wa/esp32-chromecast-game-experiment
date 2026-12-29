@@ -2,10 +2,17 @@
 
 Use AtomCast on a trusted LAN. The installer uses a local Web Serial
 connection. Treat any site or app with serial access as trusted. Flashing
-replaces firmware and can clear settings. The board saves Wi-Fi credentials
-and the receiver ID in unencrypted NVS. Erase the entire flash before
-transferring a device to someone else. The installer does not securely
-erase other partitions.
+replaces firmware and can clear settings. The board saves Wi-Fi credentials,
+receiver settings and the optional OTA password in unencrypted NVS. Erase
+the entire flash before transferring a device to someone else. The installer
+does not securely erase other partitions.
+
+[ArduinoOTA](README.md#update-over-wi-fi) is off until you save a key over
+USB. It pauses during Cast play. The password authenticates the uploader.
+Firmware transfers are unencrypted and images are unsigned. Use OTA only
+on a trusted LAN. Never expose the listener (UDP 3232) to the internet.
+Use the uploader's private prompt to keep passwords out of command history
+and debug logs. To rotate a key, save a new one over USB.
 
 The default development sender explicitly opts into unauthenticated TLS
 because Cast receivers rotate their self-signed certificates. See

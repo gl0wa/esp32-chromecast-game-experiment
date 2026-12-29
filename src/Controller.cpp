@@ -16,9 +16,18 @@ static uint32_t lastReport = 0;
 int stars() { return score.load(); }
 bool castLive() { return lastReport && millis() - lastReport < 3000; }
 
-int encodePad(char *out, size_t size, const Pad &p) {
-  return snprintf(out, size, "[%d,%d,%d,%d,%u,%d,%d]", p.lx, p.ly, p.rx, p.ry, p.buttons,
-                  p.batteryMv, p.connected);
+size_t encodeController(ControllerFrame &out, const Pad &pad, const Pad &pad2, bool websocket) {
+  // Even with full-width int16_t axes and int32_t battery, a pad fits in 48 bytes.
+  auto encode = [](char (&s)[48], const Pad &p) {
+    snprintf(s, sizeof s, "[%d,%d,%d,%d,%u,%d,%d]", p.lx, p.ly, p.rx, p.ry, p.buttons,
+             p.batteryMv, p.connected);
+  };
+  char first[48], second[48];
+  encode(first, pad);
+  if (!pad2.connected)
+    return snprintf(out, sizeof out, websocket ? "%s" : R"({"pad":%s})", first);
+  encode(second, pad2);
+  return snprintf(out, sizeof out, R"({"pad":%s,"pad2":%s})", first, second);
 }
 
 void feedback(const char *text, bool cast) {
@@ -27,7 +36,7 @@ void feedback(const char *text, bool cast) {
   } else if (!strncmp(text, "view:", 5)) {
     char *end;
     long id = strtol(text + 5, &end, 10);
-    if (end != text + 5 && !*end && id >= 0 && id < 12) {
+    if (end != text + 5 && !*end && id >= 0 && id < 16) {
       view = id;
       viewTime = millis();
     }

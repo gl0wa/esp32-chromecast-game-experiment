@@ -73,6 +73,8 @@ function createAir() {
   ];
   let stage = 0,
     progress = 0,
+    trail = 0,
+    trailTime = 0,
     wave = 0,
     party = 0,
     magnet = 0,
@@ -95,6 +97,8 @@ function createAir() {
   function update(dt, p) {
     if (p.b && !boost) sounds.play('whoosh', 1.15, 0.65);
     boost = p.b;
+    trailTime = Math.max(0, trailTime - dt);
+    if (!trailTime) trail = 0;
     const speed = boost ? 455 : 208;
     distance += dt * speed;
     vx += (p.x * 490 - vx) * dt * 9;
@@ -133,6 +137,12 @@ function createAir() {
         if (o.kind === 'balloon') {
           sounds.play('pop', 1.25, 0.10);
           score += 3;
+          if (++trail % 3 === 0) {
+            score += 3;
+            burst(o.x, o.y, 36);
+            sounds.play('spring', 1.2);
+          }
+          trailTime = 10;
           continue;
         }
         if (o.kind === 'letter') {
@@ -233,6 +243,10 @@ function createAir() {
   }
   function draw() {
     background();
+    if (trail >= 2 && trailTime > 0) {
+      pill(972, 18, 270, 53, ink);
+      label('Balloon streak ×' + trail, 1107, 53, 24, cream, 'center');
+    }
     for (const o of items) {
       if (o.kind === 'balloon') balloon(o.x, o.y, o.color);
       if (o.kind === 'star') star(o.x, o.y, 29);

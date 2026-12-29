@@ -16,6 +16,8 @@ let socket,
   backoff = 500,
   lastPacket = -Infinity;
 let pad = [0, 0, 0, 0, 0, 0, 0],
+  secondPad = null,
+  secondEdges = 0,
   previous = 0,
   diagnostics = false;
 let frames = 0,
@@ -27,7 +29,9 @@ let frames = 0,
 let score = 0,
   time = 0,
   edges = 0;
-const connected = () => pad[6] && performance.now() - lastPacket < 1500;
+const freshInput = () => performance.now() - lastPacket < 1500;
+const connected = () => pad[6] && freshInput();
+const secondConnected = () => secondPad !== null && freshInput();
 const ns = 'urn:x-cast:org.atomcast.controller';
 const onTV =
   /CrKey|Chromecast|Android TV/i.test(navigator.userAgent) ||
@@ -51,7 +55,7 @@ function selectWS(value) {
   const old = socket;
   socket = null;
   if (old) old.close();
-  lastPacket = -Infinity;
+  clearInput();
   ping = undefined;
   rtt = null;
   packets = frames = maxGap = 0;
@@ -59,14 +63,23 @@ function selectWS(value) {
   if (useWS) connect();
   else send('score:' + score);
 }
-function input(a) {
-  if (
-    !Array.isArray(a) ||
-    a.length !== 7 ||
-    !a.slice(0, 6).every(Number.isFinite) ||
-    ![0, 1, true, false].includes(a[6])
-  )
-    return;
+function clearInput() {
+  lastPacket = -Infinity;
+  secondPad = null;
+  previous = edges = secondEdges = 0;
+}
+function validPad(value) {
+  return Array.isArray(value) && value.length === 7 &&
+    value.slice(0, 6).every(Number.isFinite) &&
+    [0, 1, true, false].includes(value[6]);
+}
+function input(a, p2) {
+  if (!validPad(a)) return;
+  const prior = secondConnected() ? secondPad : null;
+  if (!freshInput()) previous = edges = secondEdges = 0;
+  secondPad = validPad(p2) && p2[6] ? p2 : null;
+  if (secondPad && prior) secondEdges |= secondPad[4] & ~prior[4] & 12;
+  else secondEdges = 0;
   const now = performance.now();
   if (Number.isFinite(lastPacket)) maxGap = Math.max(maxGap, now - lastPacket);
   lastPacket = now;
@@ -109,7 +122,7 @@ function castMessage(event) {
     sender = event.senderId;
     selectWS(false);
     if (first) send('score:' + score);
-    input(m.pad);
+    input(m.pad, m.pad2);
   } else if (!useWS && event.senderId === sender) echo(m.msg);
 }
 function connect() {
@@ -125,13 +138,14 @@ function connect() {
     lastActivity = performance.now();
     if (echo(data)) return;
     try {
-      input(JSON.parse(data));
+      const message = JSON.parse(data);
+      if (Array.isArray(message)) input(message);
+      else if (message) input(message.pad, message.pad2);
     } catch {}
   };
   ws.onclose = () => {
     if (socket !== ws) return;
-    previous = 0;
-    pad[6] = 0;
+    clearInput();
     rtt = null;
     retry = setTimeout(connect, backoff);
     backoff = Math.min(8000, backoff * 2);
@@ -144,7 +158,7 @@ function stop() {
   const old = socket;
   socket = null;
   if (old) old.close();
-  pad[6] = previous = 0;
+  clearInput();
   keys.clear();
 }
 function run() {
@@ -182,18 +196,22 @@ setInterval(() => {
   send(ping);
   if (socket && performance.now() - lastActivity > 6000) {
     // A half-open socket may take minutes to emit close after Wi-Fi drops.
-    socket.close();
+    const old = socket;
     socket = null;
-    pad[6] = previous = 0;
+    old.close();
+    clearInput();
     rtt = null;
     retry = setTimeout(connect, backoff);
     backoff = Math.min(8000, backoff * 2);
   }
 }, 1000);
 
-function axis(i) {
-  const value = connected() ? pad[i] / 1000 : 0;
+function stickAxis(raw) {
+  const value = raw / 1000;
   return Math.sign(value) * clamp((Math.abs(value) - 0.12) / 0.88, 0, 1);
+}
+function axis(i) {
+  return connected() ? stickAxis(pad[i]) : 0;
 }
 // Draw at a fixed TV resolution so the same shapes work at every display size.
 function shape(color, stroke, width = 4) {
@@ -278,15 +296,36 @@ function panel() {
   label('R3  /  I    Diagnostics', 867, 632, 21);
 }
 
+// Keep detailed but stationary scenery off the per-frame draw path.
+function cacheScenery(draw, setContext) {
+  const layer = document.createElement('canvas');
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+  const cached = layer.getContext?.('2d');
+  if (!cached) return null;
+  setContext(cached);
+  try {
+    cached.lineCap = cached.lineJoin = 'round';
+    draw();
+  } finally {
+    setContext(null);
+  }
+  return layer;
+}
+
 // Only the selected game advances. Returning to the shelf pauses its world.
 const games = [
   ['Little Airplane', '#87dcff', createAir, 'Confetti magnet', 'Boost'],
-  ['Reef Rescue', '#50dbd2', createReef, 'Boost', 'Sonar'],
+  ['Reef Rescue', '#50dbd2', createReef, 'Boost', 'Sonar', true],
   ['Magic Garden', '#b6e880', createGarden, 'Rain', 'Sun'],
   ['Tiny Builders', '#ffbc68', createBuild, 'Magnet', 'Guide'],
   ['Moon Buggy', '#b2a1ff', createMoon, 'Jump', 'Boost'],
-  ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint']
-].map(([name, color, create, left, right]) => ({ name, color, world: create(), left, right, points: 0 }));
+  ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint'],
+  ['Sky Valley 3D', '#79d8f8', createSky3D, 'Magnet', 'Boost'],
+  ['Marble Run', '#73e6bc', createMarble, 'Hop', 'Boost']
+].map(([name, color, create, left, right, coop = false]) => ({
+  name, color, world: create(), left, right, coop, points: 0
+}));
 let selected = 0,
   playing = false,
   latched = false,
@@ -295,9 +334,9 @@ let selected = 0,
   hint = 0;
 let sentScore = 0,
   pulse = 0;
-const cardX = (i) => 268 + (i % 3) * 372;
-const cardY = (i) => (i < 3 ? 230 : 482);
-// The Atom shows the highlighted game (0–5) or active game (6–11).
+const cardX = (i) => 193 + (i % 4) * 298;
+const cardY = (i) => (i < 4 ? 228 : 468);
+// The Atom shows the highlighted game (0–7) or active game (8–15).
 let lastView = -1;
 function reportView(force = false) {
   const view = selected + (playing ? games.length : 0);
@@ -333,9 +372,12 @@ const directions = {
 };
 function moveSelection(dx, dy) {
   sounds.play('pop', 1.15, 0.10);
-  const col = selected % 3;
-  selected =
-    Math.abs(dx) > Math.abs(dy) ? selected - col + ((col + Math.sign(dx) + 3) % 3) : (selected + 3) % 6;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    const start = selected < 4 ? 0 : 4;
+    selected = start + ((selected - start + Math.sign(dx) + 4) % 4);
+  } else {
+    selected = (selected + 4) % 8;
+  }
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -368,7 +410,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (px < 210 && py < 75) leave();
     return;
   }
-  const i = games.findIndex((g, i) => Math.abs(px - cardX(i)) < 170 && Math.abs(py - cardY(i)) < 110);
+  const i = games.findIndex((g, i) => Math.abs(px - cardX(i)) < 142 && Math.abs(py - cardY(i)) < 100);
   if (i >= 0) {
     selected = i;
     enter();
@@ -387,8 +429,22 @@ function update(dt) {
     a: !!(buttons & 4 || held('KeyC')),
     b: !!(buttons & 8 || held('Space')),
     pressA: !!(edges & 4),
-    pressB: !!(edges & 8)
+    pressB: !!(edges & 8),
+    p2: null
   };
+  if (playing && games[selected].coop && secondConnected()) {
+    p.p2 = {
+      x: stickAxis(secondPad[0]),
+      y: stickAxis(secondPad[1]),
+      u: stickAxis(secondPad[2]),
+      v: stickAxis(secondPad[3]),
+      a: !!(secondPad[4] & 4),
+      b: !!(secondPad[4] & 8),
+      pressA: !!(secondEdges & 4),
+      pressB: !!(secondEdges & 8)
+    };
+  }
+  secondEdges = 0;
   const choose = edges;
   edges = 0;
   if (!playing) {
@@ -408,7 +464,7 @@ function update(dt) {
     hint -= dt;
     pulse = Math.max(0, pulse - dt);
     if (hold >= 1) leave();
-    else if (!onTV || connected()) games[selected].world.update(dt, p);
+    else if (!onTV || connected() || p.p2) games[selected].world.update(dt, p);
   }
   reportView();
   if (score !== sentScore) {
@@ -450,28 +506,33 @@ function shelf() {
     ctx.translate(cardX(i), cardY(i));
     if (active) ctx.scale(1.035, 1.035);
     ctx.save();
-    ctx.translate(0, 9);
-    tile(338, 212, 32, '#102847');
+    ctx.translate(0, 8);
+    tile(278, 196, 26, '#102847');
     ctx.restore();
-    if (active) tile(356, 230, 40, gold);
-    tile(338, 212, 32, cream);
+    if (active) tile(294, 212, 33, gold);
+    tile(278, 196, 26, cream);
     ctx.save();
     ctx.clip();
     ctx.fillStyle = g.color;
-    ctx.fillRect(-169, -106, 338, 154);
-    for (let n = 0; n < 3; n++) oval(0, -34, 74 + n * 38, 74 + n * 38, '#ffffff20');
-    ctx.translate(0, -30 + (active ? 4 * Math.sin(time * 3) : 0));
+    ctx.fillRect(-139, -98, 278, 142);
+    for (let n = 0; n < 3; n++) oval(0, -30, 62 + n * 32, 62 + n * 32, '#ffffff20');
+    ctx.translate(0, -28 + (active ? 3.5 * Math.sin(time * 3) : 0));
+    ctx.scale(0.8, 0.8);
     g.world.icon();
     ctx.restore();
-    label(g.name, 0, 87, 31, ink, 'center');
+    label(g.name, 0, 79, 26, ink, 'center');
+    if (g.coop) {
+      pill(78, -2, 48, 30, secondConnected() ? '#76e4aa' : ink);
+      label('2P', 102, 20, 17, secondConnected() ? ink : cream, 'center');
+    }
     if (g.points) {
-      pill(-159, -96, 92, 36, ink);
-      star(-139, -78, 13);
-      label(g.points, -97, -70, 20, cream, 'center');
+      pill(-130, -90, 82, 32, ink);
+      star(-112, -74, 11);
+      label(g.points, -76, -67, 18, cream, 'center');
     }
     if (active) {
-      oval(142, -80, 24, 24, gold, cream);
-      path('M136 -92 L154 -80 L136 -68Z', ink);
+      oval(116, -74, 21, 21, gold, cream);
+      path('M111 -84 L126 -74 L111 -64Z', ink);
     }
     ctx.restore();
   });
@@ -507,7 +568,7 @@ function draw() {
       pill(480, 308, 320, 84, ink);
       label('Playroom', 640, 351, 29, cream, 'center');
       pill(510, 365, 260 * hold, 10, gold);
-    } else if (onTV && !connected()) {
+    } else if (onTV && !connected() && !(g.coop && secondConnected())) {
       pill(450, 638, 380, 54, ink);
       label('Waiting for controller', 640, 674, 26, cream, 'center');
     } else if (hint > 0 && !diagnostics) {

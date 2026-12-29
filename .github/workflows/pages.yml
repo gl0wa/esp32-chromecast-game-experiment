@@ -28,14 +28,18 @@ jobs:
           node --check web/game.js
           node tests/receiver.mjs
           node tests/audio.mjs
+          c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/hid-pad.cpp src/HidPad.cpp -o /tmp/atomcast-hid-test
+          /tmp/atomcast-hid-test
           npm ci --prefix installer
-          npm test --prefix installer
           npm run build --prefix installer
-      - name: Build credential-free AtomS3 image
+      - name: Build credential-free ESP32-S3 USB and OTA images
         run: |
+          test ! -e include/local.h
           pip install platformio==6.2.0
-          pio run -e public
+          pio run -e public -e ble -e headless -e devkit
           python scripts/package.py
+      - name: Test installer against packaged firmware
+        run: ATOMCAST_TEST_PACKAGES=1 npm test --prefix installer
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

@@ -82,16 +82,16 @@ function move(x=0,y=0,buttons=0,count=1) {
   }
 }
 move();
-assert.equal(run('games.length'),6);
+assert.equal(run('games.length'),8);
 assert.equal(run('playing'),false);
-for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[5,0,1000],[4,-1000,0],[3,-1000,0]]) {
+for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[3,1000,0],[7,0,1000],[6,-1000,0],[5,-1000,0],[4,-1000,0]]) {
   move(x,y,0,40);
   assert.equal(run('selected'),i,'one move per stick tilt');
   assert.equal(replies.findLast(msg=>msg.startsWith('view:')),'view:'+i);
   move();
   move(0,0,1,40);
   assert(run('playing'),'holding the entry press must not leave the game');
-  assert(replies.includes('view:'+(6+i)));
+  assert(replies.includes('view:'+(8+i)));
   move();
   move(0,0,3,40);
   assert(run('playing'),'transport chord must not leave the game');
@@ -99,6 +99,9 @@ for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[5,0,1000],[4,-1000,0],[3,-
   if (i===0) {
     move(0,0,12,30*52);
     for(const title of ['Star Valley','Sunset Rings','Moon Mail','Hooray!']) assert(labels.has(title),title);
+  } else if (i===7) {
+    move(0,0,0,30*90);
+    for(const title of ['Toybox Track','Candy Cascade','Aurora Spiral']) assert(labels.has(title),title);
   } else {
     move(1000,0,12,180);
   }
@@ -116,3 +119,44 @@ move();
 move(0,0,1);
 assert.equal(run('score'),run('games[0].points'));
 console.log('Playroom navigation, scoring, pause and flight stages passed');
+
+// P2 uses the same snapshot on either transport. Old packets still clear P2.
+const neutral = [0,0,0,0,0,3800,1];
+const second = [1000,-1000,0,0,0,0,1];
+run('selected=1; games[1].world=createReef(); score=0');
+for (let frame=0; frame<32; frame++) {
+  now+=1000/60;
+  send({pad:neutral,pad2:[1000,0,0,0,0,0,1]});
+  step(1/60);
+}
+assert.equal(run('score'),10,'P2 rescues a creature while P1 stays still');
+draw();
+run('games[1].world.update = (_, controls) => { globalThis.controls = controls; }');
+send({pad:neutral,pad2:second});
+step(1/30);
+assert.equal(run('controls.x'),0);
+assert.equal(run('controls.p2.x'),1);
+assert.equal(run('controls.p2.y'),-1);
+send({pad:neutral,pad2:[0,0,0,0,15,0,1]});
+send({pad:neutral,pad2:second});
+step(1/30);
+assert(run('controls.p2.pressA && controls.p2.pressB'),'short press survives until the next frame');
+assert(!run('controls.p2.a || controls.p2.b'));
+step(1/30);
+assert(!run('controls.p2.pressA || controls.p2.pressB'));
+assert(run('playing && selected===1'),'P2 stick clicks have no menu effect');
+send({pad:neutral,pad2:[1,2]});
+step(1/30);
+assert.equal(run('controls.p2'),null);
+send({pad:neutral,pad2:second});
+now+=1501;
+assert(!run('secondConnected()'));
+send({ws:true});
+const twoPlayerWS=sockets.at(-1);
+twoPlayerWS.onmessage({data:JSON.stringify({pad:neutral,pad2:second})});
+step(1/30);
+assert.equal(run('controls.p2.x'),1);
+twoPlayerWS.onmessage({data:JSON.stringify(neutral)});
+step(1/30);
+assert.equal(run('controls.p2'),null);
+console.log('Player 2 Cast and WebSocket input isolation, edges and expiry passed');

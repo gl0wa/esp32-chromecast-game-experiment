@@ -1,5 +1,5 @@
 #pragma once
 #include "Pad.h"
 bool startHost();
-void publishPad(const Pad &pad);
+void publishPads(const Pad &pad, const Pad &pad2);
 bool hasController();

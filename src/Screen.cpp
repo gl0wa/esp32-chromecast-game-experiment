@@ -3,6 +3,9 @@
 #include <M5Unified.h>
 
 #include "Config.h"
+#ifdef ATOMCAST_BLE
+#include "BlePad.h"
+#endif
 #include "Controller.h"
 #include "Host.h"
 
@@ -71,6 +74,12 @@ void header(bool online, const Pad& pad) {
   lcd.drawArc(6, 14, 5, 4, 270, 360, mint);
   lcd.drawArc(6, 14, 8, 7, 270, 360, mint);
   label("ATOMCAST", 50, 10, cloud);
+#ifdef ATOMCAST_BLE
+  if (blePadRead().connected) {
+    lcd.fillRoundRect(3, 3, 20, 14, 3, mint);
+    label("P2", 13, 10, navy);
+  }
+#endif
   if (pad.batteryMv > 2500 && pad.batteryMv < 5000) {
     char v[8];
     snprintf(v, sizeof v, "%d.%02dV", pad.batteryMv / 1000, pad.batteryMv % 1000 / 10);
@@ -179,16 +188,34 @@ void icon(int game) {
       lcd.fillRoundRect(40, 66, 48, 3, 1, navy);
       for (int x : {48, 56, 64, 72, 80}) lcd.fillCircle(x, 52, 3, cloud);
       break;
+    case 6:
+      // 3D rainbow ring over sunlit hills with a toy glider.
+      lcd.drawEllipse(64, 50, 22, 16, gold);
+      lcd.drawEllipse(64, 50, 19, 13, coral);
+      lcd.fillEllipse(48, 63, 18, 9, green);
+      lcd.fillEllipse(80, 63, 18, 9, mint);
+      lcd.fillTriangle(44, 49, 86, 40, 64, 57, cloud);
+      lcd.fillTriangle(58, 53, 86, 40, 64, 57, sky);
+      break;
+    case 7:
+      lcd.fillEllipse(64, 64, 31, 7, coral);
+      lcd.fillCircle(64, 48, 16, sky);
+      lcd.drawCircle(64, 48, 16, navy);
+      lcd.drawEllipse(64, 49, 15, 7, mint);
+      lcd.fillCircle(59, 42, 4, cloud);
+      break;
   }
 }
 
 void play(const Pad& pad, const String& state) {
   static const char* names[] = {"Little Airplane", "Reef Rescue", "Magic Garden",
-                                "Tiny Builders",   "Moon Buggy",  "Cake Shop"};
-  static const int tint[] = {sky, mint, green, gold, lilac, pink};
+                                "Tiny Builders",   "Moon Buggy",  "Cake Shop",
+                                "Sky Valley 3D", "Marble Run"};
+  static const int tint[] = {sky, mint, green, gold, lilac, pink, sky, mint};
   int view = gameView();
-  int game = view % 6;
-  bool menu = view >= 0 && view < 6;
+  constexpr int count = sizeof names / sizeof names[0];
+  int game = view % count;
+  bool menu = view >= 0 && view < count;
   int accent = view < 0 ? mint : tint[game];
   if (menu) {
     lcd.fillRoundRect(4, 21, 120, 66, 9, accent);
@@ -250,5 +277,11 @@ void drawScreen(const esp32cast::Sender& cast, const esp32cast::ReceiverList& tv
     selection(tv, state);
   }
   if (!cast.playing() && network) label(WiFi.localIP().toString().c_str(), 64, 120, muted);
+#ifdef ATOMCAST_BLE
+  if (const char* status = blePadStatus()) {
+    lcd.fillRect(0, 114, 128, 14, navy);
+    label(status, 64, 120, gold);
+  }
+#endif
   lcd.pushSprite(0, 0);
 }

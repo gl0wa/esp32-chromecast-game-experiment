@@ -50,12 +50,11 @@ static bool save(Preferences &prefs, char *payload) {
 }
 
 // A physical USB connection is required. Never log the incoming line.
-void setupByte(Preferences &prefs, char c) {
+void setupByte(Preferences &prefs, char c, bool (*deviceCommand)(const char *)) {
   static char line[768];
   static size_t used = 0;
   static bool overflow = false;
   static uint32_t handshake = 0;
-  if (c == '\r') return;
   if (c != '\n') {
     if (!c || used >= sizeof(line) - 1)
       overflow = true;
@@ -63,16 +62,24 @@ void setupByte(Preferences &prefs, char c) {
       line[used++] = c;
     return;
   }
+  // Accept CRLF, but never silently remove a byte inside a TV ID or secret.
+  if (used && line[used - 1] == '\r') --used;
   line[used] = 0;
+  if (strchr(line, '\r')) overflow = true;
   if (!overflow && !strcmp(line, "ATOMCAST?")) {
     handshake = millis();
     Serial.printf("ATOMCAST READY %s\n", WiFi.localIP().toString().c_str());
   } else if (used || overflow) {
-    bool ok = !overflow && handshake && millis() - handshake < 60000 &&
-              !strncmp(line, "ATOMCAST ", 9) && save(prefs, line + 9);
+    const bool authorized = handshake && millis() - handshake < 60000;
     handshake = 0;
-    Serial.println(ok ? "ATOMCAST SAVED" : "ATOMCAST ERROR");
-    if (ok) {
+    char *command = line + 9;
+    const bool allowed = !overflow && !strncmp(line, "ATOMCAST ", 9) &&
+                         (authorized || !strcmp(command, "INFO"));
+    const bool wifi = allowed && command[strspn(command, " \t")] == '{';
+    if (!allowed || !(wifi ? save(prefs, command) : deviceCommand(command))) {
+      Serial.println("ATOMCAST ERROR");
+    } else if (wifi) {
+      Serial.println("ATOMCAST SAVED");
       Serial.flush();
       delay(350);
       ESP.restart();
