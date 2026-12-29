@@ -12,6 +12,13 @@ extern const char html[] asm("_binary_web_receiver_html_start");
 extern const char js[] asm("_binary_web_game_js_start");
 extern const char css[] asm("_binary_web_style_css_start");
 
+extern const char airJS[] asm("_binary_web_air_js_start");
+extern const char reefJS[] asm("_binary_web_reef_js_start");
+extern const char gardenJS[] asm("_binary_web_garden_js_start");
+extern const char buildJS[] asm("_binary_web_build_js_start");
+extern const char moonJS[] asm("_binary_web_moon_js_start");
+extern const char cakeJS[] asm("_binary_web_cake_js_start");
+
 namespace {
 httpd_handle_t server;
 std::atomic<int> client{-1};
@@ -34,14 +41,10 @@ esp_err_t asset(httpd_req_t *req) {
       else
         inet_ntop(AF_INET, &((sockaddr_in *)&addr)->sin_addr, peer, sizeof peer);
     }
-    Serial.printf("GET %s from %s\n",
-                  body == html ? "receiver.html"
-                  : body == js ? "game.js"
-                               : "style.css",
-                  peer);
+    Serial.printf("GET %.*s from %s\n", (int)strcspn(req->uri, "?"), req->uri, peer);
     httpd_resp_set_type(req, body == html ? "text/html"
-                             : body == js ? "application/javascript"
-                                          : "text/css");
+                             : body == css ? "text/css"
+                                           : "application/javascript");
     return httpd_resp_sendstr(req, body);
   }
   char info[224];
@@ -109,6 +112,7 @@ bool hasController() { return client.load() >= 0; }
 
 bool startHost() {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.max_uri_handlers = 16;
   config.lru_purge_enable = true;
   config.send_wait_timeout = 1;
   config.recv_wait_timeout = 2;
@@ -123,6 +127,12 @@ bool startHost() {
     return httpd_register_uri_handler(server, &u) == ESP_OK;
   };
   return route("/receiver.html", html) && route("/game.js", js) && route("/style.css", css) &&
+         route("/air.js", airJS) &&
+         route("/reef.js", reefJS) &&
+         route("/garden.js", gardenJS) &&
+         route("/build.js", buildJS) &&
+         route("/moon.js", moonJS) &&
+         route("/cake.js", cakeJS) &&
          route("/health", nullptr) && route("/debug", nullptr) &&
          route("/controller", nullptr, true);
 }

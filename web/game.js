@@ -2,26 +2,46 @@
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-const ink = '#163d60', cream = '#fff9df', red = '#ee4940', gold = '#ffcb36';
+const ink = '#163d60',
+  cream = '#fff9df',
+  red = '#ee4940',
+  gold = '#ffcb36';
 const palette = [red, gold, '#22c3ad', '#ac83ec', '#ff84ae'];
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 const keys = new Set();
-let socket, retry, lastActivity, running = false, backoff = 500, lastPacket = -Infinity;
-let pad = [0,0,0,0,0,0,0], previous = 0, diagnostics = false;
-let frames = 0, packets = 0, fps = 0, hz = 0, rtt = null, ping;
-let playing = false, score = 0, time = 0, distance = 0, boost = false;
-let x = 245, y = 340, vx = 0, vy = 0, flash = 0;
-const items = [], sparks = [];
+let socket,
+  retry,
+  lastActivity,
+  running = false,
+  backoff = 500,
+  lastPacket = -Infinity;
+let pad = [0, 0, 0, 0, 0, 0, 0],
+  previous = 0,
+  diagnostics = false;
+let frames = 0,
+  packets = 0,
+  fps = 0,
+  hz = 0,
+  rtt = null,
+  ping;
+let score = 0,
+  time = 0,
+  edges = 0;
 const connected = () => pad[6] && performance.now() - lastPacket < 1500;
 const ns = 'urn:x-cast:org.atomcast.controller';
-const onTV = /CrKey|Chromecast|Android TV/i.test(navigator.userAgent) ||
+const onTV =
+  /CrKey|Chromecast|Android TV/i.test(navigator.userAgent) ||
   new URLSearchParams(location.search).has('cast');
-let useWS = !onTV, receiver, sender, maxGap = 0, measuredAt = performance.now();
+let useWS = !onTV,
+  receiver,
+  sender,
+  maxGap = 0,
+  measuredAt = performance.now();
 function send(message) {
   if (useWS) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(message);
   } else if (receiver && sender) {
-    receiver.sendCustomMessage(ns, sender, {msg:message});
+    receiver.sendCustomMessage(ns, sender, { msg: message });
   }
 }
 function selectWS(value) {
@@ -40,8 +60,13 @@ function selectWS(value) {
   else send('score:' + score);
 }
 function input(a) {
-  if (!Array.isArray(a) || a.length !== 7 || !a.slice(0,6).every(Number.isFinite)
-      || ![0,1,true,false].includes(a[6])) return;
+  if (
+    !Array.isArray(a) ||
+    a.length !== 7 ||
+    !a.slice(0, 6).every(Number.isFinite) ||
+    ![0, 1, true, false].includes(a[6])
+  )
+    return;
   const now = performance.now();
   if (Number.isFinite(lastPacket)) maxGap = Math.max(maxGap, now - lastPacket);
   lastPacket = now;
@@ -51,10 +76,12 @@ function input(a) {
   const buttons = a[6] ? a[4] : 0;
   const pressed = buttons & ~previous;
   previous = buttons;
-  if ((buttons & 3) === 3) return;
+  if ((buttons & 3) === 3) {
+    edges = 0;
+    return;
+  }
   if (pressed & 2) diagnostics = !diagnostics;
-  if (pressed & 13) start();
-  if (pressed & 4) burst(x,y,36);
+  edges |= pressed & 13;
 }
 function echo(data) {
   if (!ping || data !== ping) return false;
@@ -66,10 +93,17 @@ function castMessage(event) {
   if (!running) return;
   let m = event.data;
   if (typeof m === 'string') {
-    try { m = JSON.parse(m); } catch { return; }
+    try {
+      m = JSON.parse(m);
+    } catch {
+      return;
+    }
   }
   if (!m || typeof m !== 'object') return;
-  if (m.ws === true) { selectWS(true); return; }
+  if (m.ws === true) {
+    selectWS(true);
+    return;
+  }
   if (m.pad) {
     const first = !sender;
     sender = event.senderId;
@@ -80,15 +114,19 @@ function castMessage(event) {
 }
 function connect() {
   lastActivity = performance.now();
-  const ws = socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/controller');
+  const ws = (socket = new WebSocket(
+    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/controller'
+  ));
   ws.onopen = () => {
     if (socket === ws) send('score:' + score);
   };
-  ws.onmessage = ({data}) => {
+  ws.onmessage = ({ data }) => {
     if (socket !== ws) return;
     lastActivity = performance.now();
     if (echo(data)) return;
-    try { input(JSON.parse(data)); } catch {}
+    try {
+      input(JSON.parse(data));
+    } catch {}
   };
   ws.onclose = () => {
     if (socket !== ws) return;
@@ -130,12 +168,13 @@ if (onTV) {
   document.head.appendChild(script);
 }
 setInterval(() => {
-  const now = performance.now(), ms = Math.max(1, Math.round(now - measuredAt));
+  const now = performance.now(),
+    ms = Math.max(1, Math.round(now - measuredAt));
   measuredAt = now;
   if (ping) rtt = null;
-  send('stats:' + [ms,packets,frames,Math.round(maxGap),rtt ?? -1].join(','));
-  fps = Math.round(frames*1000/ms);
-  hz = Math.round(packets*1000/ms);
+  send('stats:' + [ms, packets, frames, Math.round(maxGap), rtt ?? -1].join(','));
+  fps = Math.round((frames * 1000) / ms);
+  hz = Math.round((packets * 1000) / ms);
   frames = packets = maxGap = 0;
   ping = 'ping:' + Math.floor(performance.now());
   send(ping);
@@ -150,243 +189,350 @@ setInterval(() => {
   }
 }, 1000);
 
-function start() {
-  if (playing) return;
-  playing = true;
-  for (let i=0; i<6; i++) items.push({x:520+i*235, y:340+160*Math.sin(i*1.6), balloon:i%3===2, color:palette[i%5]});
-}
-addEventListener('keydown', e => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'KeyI') { diagnostics = !diagnostics; return; }
-  if (!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Enter','KeyC'].includes(e.code)) return;
-  e.preventDefault();
-  keys.add(e.code);
-  start();
-  if (e.code === 'KeyC') burst(x,y,36);
-});
-addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-canvas.addEventListener('pointerdown', start);
-function burst(px,py,n) {
-  for (let i=0; i<n; i++) {
-    const angle = Math.random()*6.28, speed = 80+Math.random()*320;
-    sparks.push({x:px,y:py,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-80,life:1,color:palette[i%5]});
-  }
-}
 function axis(i) {
-  const value = connected() ? pad[i]/1000 : 0;
-  return Math.sign(value)*clamp((Math.abs(value)-.12)/.88,0,1);
+  const value = connected() ? pad[i] / 1000 : 0;
+  return Math.sign(value) * clamp((Math.abs(value) - 0.12) / 0.88, 0, 1);
 }
-// The right stick flies a second, star-catching kite around the plane.
-function kite() {
-  const dx=axis(2), dy=axis(3);
-  if (Math.hypot(dx,dy)<.15) return null;
-  return {x:clamp(x+dx*235,36,1244),y:clamp(y+dy*205,36,684)};
-}
-function update(dt) {
-  time += dt;
-  const held = (a,b) => Number(keys.has(a) || keys.has(b));
-  const dx = axis(0)+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA');
-  const dy = axis(1)+held('ArrowDown','KeyS')-held('ArrowUp','KeyW');
-  if (Math.hypot(dx,dy) > .3 || kite()) start();
-  boost = keys.has('Space') || (connected() && (pad[4]&8));
-  distance += dt*(playing ? boost ? 475 : 205 : 32);
-  if (!playing) return;
-  vx += (clamp(dx,-1,1)*490-vx)*dt*9;
-  vy += (clamp(dy,-1,1)*490-vy)*dt*9;
-  x = clamp(x+vx*dt,98,1160);
-  y = clamp(y+vy*dt,117,627);
-  flash = Math.max(0,flash-dt);
-  const k=kite();
-  for (const item of items) {
-    item.x -= dt*(boost ? 475 : 205);
-    const hit = Math.hypot(x+18-item.x,y-item.y)<76 || (k && Math.hypot(k.x-item.x,k.y-item.y)<58);
-    if (hit) {
-      score += item.balloon ? 3 : 1;
-      send('score:'+score);
-      burst(item.x,item.y,item.balloon ? 30 : 14);
-      flash = .3;
-    }
-    if (hit || item.x < -50) {
-      item.x = Math.max(1300,...items.map(o=>o.x))+235;
-      item.y = 135+Math.random()*455;
-      item.balloon = Math.random()<.28;
-      item.color = palette[Math.floor(Math.random()*5)];
-    }
-  }
-  for (let i=sparks.length-1;i>=0;i--) {
-    const p = sparks[i];
-    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=600*dt; p.life-=dt*1.4;
-    if (p.life<=0) sparks.splice(i,1);
-  }
-}
-
 // Draw at a fixed TV resolution so the same shapes work at every display size.
-function shape(color,stroke,width=4) {
-  if (color) { ctx.fillStyle=color; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=width; ctx.stroke(); }
+function shape(color, stroke, width = 4) {
+  if (color) {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
 }
-function oval(a,b,w,h,color,stroke,angle=0) {
-  ctx.beginPath(); ctx.ellipse(a,b,w,h,angle,0,Math.PI*2); shape(color,stroke);
+function oval(a, b, w, h, color, stroke, angle = 0) {
+  ctx.beginPath();
+  ctx.ellipse(a, b, w, h, angle, 0, Math.PI * 2);
+  shape(color, stroke);
 }
-function path(d,color,stroke,width=4) {
+function path(d, color, stroke, width = 4) {
   const p = new Path2D(d);
-  if (color) { ctx.fillStyle=color; ctx.fill(p); }
-  if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=width; ctx.stroke(p); }
+  if (color) {
+    ctx.fillStyle = color;
+    ctx.fill(p);
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke(p);
+  }
 }
-function label(str,a,b,size,color=ink,align='left',outline) {
-  ctx.font='900 '+size+'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
-  ctx.textAlign=align;
-  if (outline) { ctx.strokeStyle=outline; ctx.lineWidth=13; ctx.strokeText(str,a,b); }
-  ctx.fillStyle=color; ctx.fillText(str,a,b);
+function label(str, a, b, size, color = ink, align = 'left', outline) {
+  ctx.font = '900 ' + size + 'px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  ctx.textAlign = align;
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 13;
+    ctx.strokeText(str, a, b);
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(str, a, b);
 }
-function pill(a,b,w,h,color) {
+function pill(a, b, w, h, color) {
   ctx.beginPath();
-  ctx.moveTo(a+h/2,b); ctx.arc(a+w-h/2,b+h/2,h/2,-Math.PI/2,Math.PI/2);
-  ctx.arc(a+h/2,b+h/2,h/2,Math.PI/2,Math.PI*1.5); shape(color);
+  ctx.moveTo(a + h / 2, b);
+  ctx.arc(a + w - h / 2, b + h / 2, h / 2, -Math.PI / 2, Math.PI / 2);
+  ctx.arc(a + h / 2, b + h / 2, h / 2, Math.PI / 2, Math.PI * 1.5);
+  shape(color);
 }
-function star(a,b,r) {
-  ctx.save(); ctx.translate(a,b); ctx.rotate(.14*Math.sin(time*3+a));
+function star(a, b, r) {
+  ctx.save();
+  ctx.translate(a, b);
+  ctx.rotate(0.14 * Math.sin(time * 3 + a));
   ctx.beginPath();
-  for(let i=0;i<10;i++) {
-    const t=i*Math.PI/5, s=r*(i%2 ? .54 : 1);
-    ctx.lineTo(Math.sin(t)*s,-Math.cos(t)*s);
+  for (let i = 0; i < 10; i++) {
+    const t = (i * Math.PI) / 5,
+      s = r * (i % 2 ? 0.54 : 1);
+    ctx.lineTo(Math.sin(t) * s, -Math.cos(t) * s);
   }
-  ctx.closePath(); shape(gold,'#e68d1d',r*.13);
-  oval(-r*.21,-r*.09,r*.12,r*.07,cream,null,-.85);
+  ctx.closePath();
+  shape(gold, '#e68d1d', r * 0.13);
+  oval(-r * 0.21, -r * 0.09, r * 0.12, r * 0.07, cream, null, -0.85);
   ctx.restore();
-}
-function balloon(a,b,color) {
-  ctx.save(); ctx.translate(a,b);
-  path('M0 30 Q-12 44 0 52 T0 76',null,ink,2);
-  path('M0 27 L-6 38 H6Z',color);
-  oval(0,0,26,32,color,cream);
-  oval(-11,-13,5,9,'#ffffffaa',null,.5);
-  ctx.restore();
-}
-function plane(a,b,scale,angle) {
-  ctx.save(); ctx.translate(a,b); ctx.rotate(angle); ctx.scale(scale,scale);
-  if (boost) for(let i=0;i<5;i++) pill(-240+12*Math.sin(time*28+i),-17+i*9,168,10,palette[i]);
-  // Wheels, tail and scarf
-  path('M5 10 L25 40 L44 10',null,ink,6);
-  oval(25,40,11,11,ink); oval(25,40,5,5,cream);
-  path('M-80 0 Q-107 -47 -84 -44 Q-72 -44 -55 -8Z',red,ink);
-  path('M-17 -27 Q-48 -57 -74 -48 L-63 -40 L-76 -36 Q-54 -38 -28 -19Z','#ffb623',ink,3);
-  // Teddy pilot
-  for(const s of [-1,1]) oval(-8+s*19,-58,9,10,'#b76a34',ink);
-  oval(-8,-44,27,26,'#ce8042',ink);
-  oval(-4,-38,22,18,'#ffda99');
-  path('M-34 -53 Q-2 -67 17 -54',null,ink,7);
-  for(const i of [-16,5]) {
-    oval(i,-56,10,8,'#67d7f0',ink);
-    oval(i+2,-59,4,2,cream);
-    oval(i+2,-41,2.4,3.8,ink);
-  }
-  oval(-3,-34,5,3,ink);
-  path('M-9 -30 Q-3 -24 3 -30',null,ink,2);
-  path('M22 -13 Q26 -48 40 -16Z','#a3eaf3',ink,3);
-  path('M-94 -11 Q-43 -4 3 -18 C90 -44 101 26 38 29 Q-39 33 -94 -11Z',red,ink);
-  path('M-76 -5 Q-17 5 61 -6 L60 3 Q-17 13 -76 -5',cream);
-  path('M50 -23 Q72 -22 76 -6 L74 10 Q68 22 51 26Z',gold,ink);
-  path('M-10 4 Q-68 41 -40 44 Q-12 47 28 8 Q32 0 -10 4Z','#ff6651',ink);
-  oval(81,0,6,43,'#ffffff88',null,Math.sin(time*28)*.34);
-  oval(81,0,8,8,ink);
-  ctx.restore();
-}
-const sky = ctx.createLinearGradient(0,0,0,720);
-sky.addColorStop(0,'#52beed'); sky.addColorStop(.8,'#c3f3ff');
-function background() {
-  ctx.fillStyle=sky; ctx.fillRect(0,0,1280,720);
-  oval(1110,133,91,91,'#ffffff33'); oval(1110,133,72,72,'#ffe182');
-  for(let i=0;i<9;i++) {
-    const a=1480-((i*437+distance*.22)%1700), b=74+(i*193)%433;
-    ctx.save(); ctx.translate(a,b); ctx.scale(.55+i%3*.25,.55+i%3*.25);
-    path('M-80 17 C-130 17 -120 -29 -79 -27 C-70 -73 -7 -76 3 -32 C34 -62 60 -34 59 -16 C111 -23 111 17 81 17Z','#ffffffa8');
-    ctx.restore();
-  }
-  for(let i=0;i<12;i++) oval(i*140-(distance*.36)%140,676,125,94,'#fffdf3');
-  for(let i=0;i<8;i++) oval(i*240-(distance*.52)%240,790,231,165,'#80d3ad');
-  for(let i=0;i<7;i++) oval(i*300-(distance*.75)%300,820,265,151,'#39b9a2');
 }
 function panel() {
-  const live=connected();
-  pill(65,548,1150,117,cream);
-  oval(107,588,9,9,live?'#18ae88':'#ed9844');
-  label(live?'Pad connected':'Waiting for pad',128,596,24);
-  label(live ? location.hostname : 'Keyboard ready',100,632,21);
-  for(let i=0;i<2;i++) {
-    const a=380+i*148;
-    oval(a,605,37,37,'#d0e7e9');
-    oval(a+axis(2*i)*20,605+axis(2*i+1)*20,17,17,ink);
-    label(i?'R':'L',a+45,614,23);
+  const live = connected();
+  pill(65, 548, 1150, 117, cream);
+  oval(107, 588, 9, 9, live ? '#18ae88' : '#ed9844');
+  label(live ? 'Pad connected' : 'Waiting for pad', 128, 596, 24);
+  label(live ? location.hostname : 'Keyboard ready', 100, 632, 21);
+  for (let i = 0; i < 2; i++) {
+    const a = 380 + i * 148;
+    oval(a, 605, 37, 37, '#d0e7e9');
+    oval(a + axis(2 * i) * 20, 605 + axis(2 * i + 1) * 20, 17, 17, ink);
+    label(i ? 'R' : 'L', a + 45, 614, 23);
   }
-  ['L3','R3','L','R'].forEach((name,i)=>{
-    const a=642+i*56;
-    oval(a,605,23,23,live && pad[4]&(1<<i)?gold:'#d0e7e9');
-    label(name,a,612,18,ink,'center');
+  ['L3', 'R3', 'L', 'R'].forEach((name, i) => {
+    const a = 642 + i * 56;
+    oval(a, 605, 23, 23, live && pad[4] & (1 << i) ? gold : '#d0e7e9');
+    label(name, a, 612, 18, ink, 'center');
   });
-  label('R  Boost     L  Confetti',867,596,23);
-  label('R3  /  I    Flight stats',867,632,21);
+  label('Hold L3 for games', 867, 596, 23);
+  label('R3  /  I    Diagnostics', 867, 632, 21);
+}
+
+// Only the selected game advances. Returning to the shelf pauses its world.
+const games = [
+  ['Little Airplane', '#87dcff', createAir, 'Confetti magnet', 'Boost'],
+  ['Reef Rescue', '#50dbd2', createReef, 'Boost', 'Sonar'],
+  ['Magic Garden', '#b6e880', createGarden, 'Rain', 'Sun'],
+  ['Tiny Builders', '#ffbc68', createBuild, 'Magnet', 'Guide'],
+  ['Moon Buggy', '#b2a1ff', createMoon, 'Jump', 'Boost'],
+  ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint']
+].map(([name, color, create, left, right]) => ({ name, color, world: create(), left, right, points: 0 }));
+let selected = 0,
+  playing = false,
+  latched = false,
+  hold = 0,
+  armed = false,
+  hint = 0;
+let sentScore = 0,
+  pulse = 0;
+const cardX = (i) => 268 + (i % 3) * 372;
+const cardY = (i) => (i < 3 ? 230 : 482);
+function enter() {
+  playing = true;
+  armed = false;
+  hold = edges = 0;
+  hint = 4;
+  score = games[selected].points;
+}
+function leave() {
+  games[selected].points = score;
+  playing = false;
+  latched = true;
+  hold = edges = 0;
+}
+const directions = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+  KeyW: [0, -1],
+  KeyS: [0, 1]
+};
+function moveSelection(dx, dy) {
+  const col = selected % 3;
+  selected =
+    Math.abs(dx) > Math.abs(dy) ? selected - col + ((col + Math.sign(dx) + 3) % 3) : (selected + 3) % 6;
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'KeyI') {
+    diagnostics = !diagnostics;
+    return;
+  }
+  if (e.code === 'Escape') {
+    if (playing) leave();
+    return;
+  }
+  if (!/^(Arrow(Right|Left|Up|Down)|Key[WASDCJKLU]|Enter|Space)$/.test(e.code)) return;
+  e.preventDefault();
+  if (!playing && directions[e.code]) {
+    moveSelection(...directions[e.code]);
+    return;
+  }
+  keys.add(e.code);
+  if (!playing && ['Enter', 'Space', 'KeyC'].includes(e.code)) enter();
+  else if (e.code === 'Space') edges |= 8;
+  else if (e.code === 'KeyC') edges |= 4;
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+canvas.addEventListener('pointerdown', (e) => {
+  const box = canvas.getBoundingClientRect();
+  const px = ((e.clientX - box.left) * 1280) / box.width,
+    py = ((e.clientY - box.top) * 720) / box.height;
+  if (playing) {
+    if (px < 210 && py < 75) leave();
+    return;
+  }
+  const i = games.findIndex((g, i) => Math.abs(px - cardX(i)) < 170 && Math.abs(py - cardY(i)) < 110);
+  if (i >= 0) {
+    selected = i;
+    enter();
+  }
+});
+
+function update(dt) {
+  time += dt;
+  const held = (...codes) => Number(codes.some((code) => keys.has(code)));
+  const buttons = connected() ? pad[4] : 0;
+  const p = {
+    x: clamp(axis(0) + held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA'), -1, 1),
+    y: clamp(axis(1) + held('ArrowDown', 'KeyS') - held('ArrowUp', 'KeyW'), -1, 1),
+    u: clamp(axis(2) + held('KeyL') - held('KeyJ'), -1, 1),
+    v: clamp(axis(3) + held('KeyK') - held('KeyU'), -1, 1),
+    a: !!(buttons & 4 || held('KeyC')),
+    b: !!(buttons & 8 || held('Space')),
+    pressA: !!(edges & 4),
+    pressB: !!(edges & 8)
+  };
+  const choose = edges;
+  edges = 0;
+  if (!playing) {
+    const strength = Math.max(Math.abs(p.x), Math.abs(p.y));
+    if (strength < 0.25) latched = false;
+    if (!latched && strength > 0.49) {
+      latched = true;
+      moveSelection(p.x, p.y);
+    }
+    if (choose) enter();
+  } else {
+    // Require release after entering. Both sticks together switch transport.
+    if (!(buttons & 1)) armed = true;
+    if ((buttons & 3) === 3) armed = false;
+    hold = armed && buttons & 1 ? hold + dt : 0;
+    hint -= dt;
+    pulse = Math.max(0, pulse - dt);
+    if (hold >= 1) leave();
+    else if (!onTV || connected()) games[selected].world.update(dt, p);
+  }
+  if (score !== sentScore) {
+    pulse = 0.25;
+    sentScore = score;
+    send('score:' + score);
+  }
+}
+
+function tile(w, h, r, color) {
+  const x = w / 2,
+    y = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -y);
+  ctx.arcTo(x, -y, x, y, r);
+  ctx.arcTo(x, y, -x, y, r);
+  ctx.arcTo(-x, y, -x, -y, r);
+  ctx.arcTo(-x, -y, x, -y, r);
+  ctx.closePath();
+  shape(color);
+}
+const night = ctx.createLinearGradient(0, 0, 0, 720);
+night.addColorStop(0, '#142d58');
+night.addColorStop(1, '#245274');
+function shelf() {
+  ctx.fillStyle = night;
+  ctx.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 100; i++) {
+    const r = 1.6 + Math.sin(time * 1.6 + i);
+    oval((i * 479) % 1280, (i * 151) % 720, r, r, '#ffffff68');
+  }
+  label('AtomCast', 624, 77, 59, cream, 'right');
+  label('Playroom', 645, 77, 59, gold);
+  star(314, 55, 18);
+  star(970, 55, 18);
+  games.forEach((g, i) => {
+    const active = i === selected;
+    ctx.save();
+    ctx.translate(cardX(i), cardY(i));
+    if (active) ctx.scale(1.035, 1.035);
+    ctx.save();
+    ctx.translate(0, 9);
+    tile(338, 212, 32, '#102847');
+    ctx.restore();
+    if (active) tile(356, 230, 40, gold);
+    tile(338, 212, 32, cream);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = g.color;
+    ctx.fillRect(-169, -106, 338, 154);
+    for (let n = 0; n < 3; n++) oval(0, -34, 74 + n * 38, 74 + n * 38, '#ffffff20');
+    ctx.translate(0, -30 + (active ? 4 * Math.sin(time * 3) : 0));
+    g.world.icon();
+    ctx.restore();
+    label(g.name, 0, 87, 31, ink, 'center');
+    if (g.points) {
+      pill(-159, -96, 92, 36, ink);
+      star(-139, -78, 13);
+      label(g.points, -97, -70, 20, cream, 'center');
+    }
+    if (active) {
+      oval(142, -80, 24, 24, gold, cream);
+      path('M136 -92 L154 -80 L136 -68Z', ink);
+    }
+    ctx.restore();
+  });
+  const live = connected();
+  pill(168, 630, 944, 58, '#112d51');
+  oval(204, 659, 8, 8, live ? '#76e4aa' : '#ffb961');
+  label(
+    live
+      ? 'Left stick to choose     •     Click to play     •     Hold to return'
+      : onTV
+        ? 'Waiting for the controller…'
+        : 'Arrows to choose     •     Enter to play     •     Esc to return',
+    649,
+    668,
+    26,
+    cream,
+    'center'
+  );
 }
 function draw() {
-  ctx.lineJoin=ctx.lineCap='round';
-  background();
-  if (!playing) {
-    ctx.setLineDash([11,16]);
-    path('M-20 518 Q220 465 565 491 C934 520 788 288 690 404 S895 526 982 294',null,'#ffffffcc',6);
-    ctx.setLineDash([]);
-    balloon(697,127+8*Math.sin(time),'#fb7290');
-    star(597,207,33); star(1090,440,28); star(750,330,20);
-    plane(956,269+12*Math.sin(time*2),2.02,-.12);
-    label('Little',104,190,103,ink,'left',cream);
-    label('Airplane',93,311,125,red,'left',cream);
-    label('Catch stars and pop balloons!',104,367,32);
-    pill(102,401,455,74,ink);
-    label('Left flies · Right catches',329,448,27,cream,'center');
-  } else {
-    for(const o of items) {
-      if(o.balloon) balloon(o.x,o.y,o.color);
-      else star(o.x,o.y,29);
-    }
-    const k=kite();
-    if(k) {
-      ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo((x+k.x)/2,(y+k.y)/2+50,k.x,k.y);
-      ctx.strokeStyle=cream; ctx.lineWidth=4; ctx.stroke();
-      ctx.save(); ctx.translate(k.x,k.y);
-      path('M0 -34 L26 0 L0 38 L-26 0 Z','#ec5389',cream,4);
-      path('M0 -34 L26 0 L0 38 Z',gold);
-      ctx.restore();
-    }
-    plane(x,y,1,vy*.00053);
-    for(const p of sparks) {
-      ctx.fillStyle=p.color;
-      ctx.fillRect(p.x,p.y,10*p.life,15*p.life);
-    }
-    pill(52,36,173,62,cream); star(91,67,22+flash*18);
-    label(score,127,80,35);
-    if(!connected() && !diagnostics) label('Arrows / WASD     Space boost     C confetti     I stats',640,669,21,ink,'center');
-  }
-  if (!playing) panel();
-  else if (diagnostics) {
+  ctx.lineJoin = ctx.lineCap = 'round';
+  if (!playing) shelf();
+  else {
+    const g = games[selected];
     ctx.save();
-    ctx.translate(160,183);
-    ctx.scale(.75,.75);
-    panel();
+    g.world.draw();
     ctx.restore();
-  }
-  if (!playing || diagnostics) {
-    pill(715,32,510,54,ink);
-    label(fps+' FPS   '+hz+' Hz   RTT '+(rtt===null?'—':rtt+' ms')+'   '+(performance.now()-lastPacket<1500?(useWS?'WS':'V2'):'Offline'),970,67,22,cream,'center');
-    if(diagnostics && Number.isFinite(lastPacket)) {
-      label('Last packet '+Math.round(performance.now()-lastPacket)+' ms ago',970,114,20,ink,'center');
+    pill(22, 16, 168, 48, cream);
+    star(51, 40, 18 + pulse * 24);
+    label(score, 81, 51, 30);
+    if (hold > 0.1) {
+      pill(480, 308, 320, 84, ink);
+      label('Playroom', 640, 351, 29, cream, 'center');
+      pill(510, 365, 260 * hold, 10, gold);
+    } else if (onTV && !connected()) {
+      pill(450, 638, 380, 54, ink);
+      label('Waiting for controller', 640, 674, 26, cream, 'center');
+    } else if (hint > 0 && !diagnostics) {
+      const help = connected()
+        ? 'L  ' + g.left + '      R  ' + g.right + '      Hold L3 for games'
+        : 'C  ' + g.left + '      Space  ' + g.right + '      Esc for games';
+      pill(218, 646, 844, 52, ink);
+      label(help, 640, 680, 23, cream, 'center');
     }
   }
-
+  if (diagnostics) {
+    panel();
+    pill(690, 32, 535, 92, ink);
+    label(
+      fps +
+        ' FPS   ' +
+        hz +
+        ' Hz   RTT ' +
+        (rtt === null ? '—' : rtt + ' ms') +
+        '   ' +
+        (connected() ? (useWS ? 'WS' : 'V2') : 'Offline'),
+      955,
+      69,
+      22,
+      cream,
+      'center'
+    );
+    if (Number.isFinite(lastPacket))
+      label(
+        'Last packet ' + Math.round(performance.now() - lastPacket) + ' ms ago',
+        955,
+        101,
+        20,
+        cream,
+        'center'
+      );
+  }
 }
 let last = performance.now();
 function frame(now) {
   frames++;
-  update(clamp((now-last)/1000,0,.05));
+  update(clamp((now - last) / 1000, 0, 0.05));
   last = now;
   draw();
   requestAnimationFrame(frame);

@@ -3,7 +3,7 @@
 [**Install AtomCast from your browser**](https://gl0wa.github.io/esp32-chromecast-game-experiment/) · [ESP32 Cast sender library](https://github.com/gl0wa/esp32-cast)
 
 A button on an M5Stack AtomS3 launches a Cast Web Receiver over the LAN.
-The Atom serves Little Airplane from flash. The TV renders Canvas 2D. Controller input and
+The Atom serves six games from flash. The TV renders Canvas 2D. Controller input and
 score feedback use Cast V2 custom messages by default, with a WebSocket
 mode for comparison and desktop testing. There is no desktop launch service.
 
@@ -22,7 +22,7 @@ See [bench results and remaining acceptance checks](docs/results.md),
    may clear settings. Keep the device connected until installation finishes.
 3. Save your 2.4 GHz Wi-Fi settings over USB. Leave the app ID blank for
    Google's media receiver diagnostic. Check the Atom's address after restart.
-4. [Register your own Cast receiver and test device](#register-little-airplane)
+4. [Register your own Cast receiver and test device](#register-atomcast)
    to play the game. Return to the installer and save Wi-Fi with the new app ID.
    You only need to flash once.
 
@@ -77,7 +77,7 @@ The address along the bottom belongs to the Atom itself.
 Discovery lists available displays independently of app registration.
 Each device needs its own test registration for an unpublished receiver.
 
-## Register Little Airplane
+## Register AtomCast
 
 1. Reserve the Atom's DHCP lease. Verify that http://ATOM_IP/health
    and http://ATOM_IP/receiver.html work from the same LAN. Close the
@@ -94,18 +94,40 @@ Each device needs its own test registration for an unpublished receiver.
    for the test device and usage-statistics settings. Wait 15 minutes, check for **Ready for Testing**, then power-cycle
    the receiver as directed by Google.
 4. Save the eight hex digits of the new Application ID in the installer
-   or use CUSTOM_APP_ID for a private build. Verify **Airplane** on the Atom before pressing.
+   or use CUSTOM_APP_ID for a private build. Verify **Games** on the Atom before pressing.
    Keep internet available for Google Cast and CAF. The app URL is tied
    to the Atom's address and must change if that address changes.
 
 ## Play
 
-Keep sticks centered during startup. Fly with the left stick, catch extra
-stars with the right-stick kite, use left shoulder for confetti and right
-shoulder for boost. Click the right stick for flight diagnostics. The
-desktop fallback uses arrows or WASD, Space, C and I. The display shows
-the score sent back by the game. RTT measures echo time on the active transport and
-packet age is time since receipt. Neither measures motion-to-photon delay.
+![AtomCast Playroom with six illustrated game choices](docs/playroom.png)
+
+Keep the sticks centered during startup. Launch AtomCast once, then tilt
+the left stick to highlight a picture on the TV. Center it between moves.
+**Click the left stick to play. Hold it for one second to return.** The
+display button stops the whole Cast session. All games share the same
+receiver URL and app ID, so an existing registration still works.
+
+Each game can be played with the left stick alone. There are no lives to
+lose or countdowns. The menu pauses each game and keeps its score until
+the receiver closes. The Atom shows the current game's stars.
+
+| Game | Left stick | Right stick | Left / right shoulder |
+| --- | --- | --- | --- |
+| Little Airplane | Follow star trails, fly through hoops, then carry letters to houses | Catch with a kite | Confetti magnet / boost |
+| Reef Rescue | Free sea creatures, collect pearls and bring friends home | Aim the bubble wand | Boost / sonar |
+| Magic Garden | Hover over plants to water, pollinate and harvest | Aim ahead of the bee | Rain / sunshine |
+| Tiny Builders | Stop above a block, then its outline. Build a castle, train and robot | Fine crane adjustments | Magnet / guided placement |
+| Moon Buggy | Drive over hills to reach the rocket on three moons | Steer a collection drone | Jump / boost |
+| Cake Shop | Match sponge, icing and toppings to each customer's picture | Spin the cake | Pick / hint |
+
+Click the right stick for diagnostics. RTT measures echo time on the active
+transport and packet age is time since receipt. Neither measures motion-to-photon delay.
+
+For keyboard play, open [receiver.html](web/receiver.html) locally in a
+browser. Use arrows or WASD, Enter to play, U/J/K/L for the right stick
+(up/left/down/right), C and Space for the shoulders, I for diagnostics
+and Escape for the menu. Click a game picture to start or its score to return.
 
 ## Compare controller transports
 

@@ -79,7 +79,8 @@ not TV FPS or end-to-end input latency.
 
 Keep the Atom charged and remove USB. Shut down the Mac and all diagnostic
 clients. Power on, select the Streamer, click the display and check that
-the TV loads Little Airplane. Move both sticks, press both shoulders,
+the TV loads Playroom. Select Little Airplane and return to the menu
+by holding the left stick. Try each of the other five games. Move both sticks, press both shoulders,
 toggle diagnostics and verify matching scores. Play at least 15 minutes.
 Stop using the display, verify the TV exits and repeat the launch and stop
 cycle three times. Record elapsed time, resets, dropouts, controller rate
@@ -132,3 +133,21 @@ Both other displays returned APP_UNAVAILABLE for the custom ID. After
 selecting the Streamer again, launch request 30 was followed by V2
 telemetry at approximately 55 Hz and 60 FPS. The reported score rose
 from zero to seven, confirming live score feedback over Cast V2.
+
+## Playroom six-game build
+
+The public build flashed to the AtomS3 and rejoined Wi-Fi using its saved
+settings. PlatformIO reported 1,256,553 of 3,342,336 bytes in the application
+partition and 66,128 bytes of static RAM. The nine embedded web files total
+85,889 bytes. The browser installer image includes additional boot data.
+
+The host test fetched all nine files byte-for-byte, checked ping echo and
+score feedback, and received 250 WebSocket samples at 54.9 Hz. The Atom
+reported 187,864 bytes free heap and a 172,020-byte largest allocation during
+that check. Desktop Chrome then loaded the menu from the board and opened
+all six games. After closing Chrome, the minimum free heap for this boot was
+151,468 bytes. These measurements cover the desktop WebSocket path only.
+
+The automated receiver test drives simulated Cast messages through the
+menu and all six games, including a complete flight route and score
+restoration. It does not measure TV rendering speed or battery life.
