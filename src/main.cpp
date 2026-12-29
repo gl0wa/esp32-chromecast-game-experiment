@@ -123,7 +123,7 @@ void display() {
     d.setTextColor(TFT_WHITE);
     d.setCursor(4, 93);
     d.print(cast.status() == "Replace?" ? "Press to confirm"
-            : customConfigured()        ? "Press: Airplane"
+            : customConfigured()        ? "Press: Games"
                                         : "Press: Baseline");
     d.setCursor(4, 104);
     d.print("L3: play  R3: scan");

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 const host=process.argv[2];
 assert(host,'pass the Atom IP');
 const url='http://'+host;
-for(const file of ['receiver.html','game.js','style.css']){
+for(const file of ['receiver.html','game.js','air.js','reef.js','garden.js','build.js','moon.js','cake.js','style.css']){
   const r=await fetch(url+'/'+file+'?cast=1');
   assert.equal(r.status,200);
   assert.deepEqual(Buffer.from(await r.arrayBuffer()),await readFile(new URL('../web/'+file,import.meta.url)));

@@ -23,10 +23,16 @@ const receiver = {
   addEventListener() {},
   start() { assert(deliver); },
 };
+const labels = new Set();
+const canvas = new Proxy({
+  createLinearGradient: () => ({addColorStop() {}}),
+  fillText: text => labels.add(text),
+}, {get: (obj, key) => obj[key] ?? (() => {})});
 const env = vm.createContext({
+  Path2D: class {},
   navigator: { userAgent: 'CrKey' },
   document: {
-    querySelector: () => ({ getContext: () => ({createLinearGradient: () => ({addColorStop() {}})}), addEventListener() {} }),
+    querySelector: () => ({ getContext: () => canvas, addEventListener() {} }),
     createElement: () => ({}), head: { appendChild: script => script.onload() },
   },
   performance: { now: () => now }, location: { host: 'atom.test' },
@@ -38,7 +44,8 @@ const env = vm.createContext({
   } },
 });
 const run = code => vm.runInContext(code, env);
-run(readFileSync(new URL('../web/game.js', import.meta.url), 'utf8'));
+const web = file => readFileSync(new URL('../web/' + file, import.meta.url), 'utf8');
+for (const [,file] of web('receiver.html').matchAll(/<script defer src="([^"]+)"/g)) run(web(file));
 const send = data => deliver({ senderId: 'sender-0', data });
 const pad = [200,0,0,0,0,3800,1];
 send({ pad });
@@ -63,3 +70,46 @@ assert.equal(ws.readyState,3);
 assert.equal(replies.at(-1),'score:12');
 ws.onmessage({data:JSON.stringify([999,...pad.slice(1)])});
 assert.equal(run('pad[0]'),200);
+
+// Navigate through the same Cast message handler used by the physical pad.
+const step = run('update'), draw = run('draw');
+function move(x=0,y=0,buttons=0,count=1) {
+  for(let i=0;i<count;i++) {
+    now+=1000/30;
+    send({pad:[x,y,0,0,buttons,3800,1]});
+    step(1/30);
+    if(i%30===0) draw();
+  }
+}
+move();
+assert.equal(run('games.length'),6);
+assert.equal(run('playing'),false);
+for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[5,0,1000],[4,-1000,0],[3,-1000,0]]) {
+  move(x,y,0,40);
+  assert.equal(run('selected'),i,'one move per stick tilt');
+  move();
+  move(0,0,1,40);
+  assert(run('playing'),'holding the entry press must not leave the game');
+  move();
+  move(0,0,3,40);
+  assert(run('playing'),'transport chord must not leave the game');
+  move();
+  if (i===0) {
+    move(0,0,12,30*52);
+    for(const title of ['Star Valley','Sunset Rings','Moon Mail','Hooray!']) assert(labels.has(title),title);
+  } else {
+    move(1000,0,12,180);
+  }
+  assert(run('score')>0, 'score in '+run('games[selected].name'));
+  const points=run('score');
+  assert(replies.includes('score:'+points));
+  move(0,0,1,36);
+  assert(!run('playing'));
+  assert.equal(run('games[selected].points'),run('score'));
+  move();
+}
+move(0,-1000);
+move();
+move(0,0,1);
+assert.equal(run('score'),run('games[0].points'));
+console.log('Playroom navigation, scoring, pause and flight stages passed');

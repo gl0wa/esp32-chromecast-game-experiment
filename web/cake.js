@@ -252,7 +252,7 @@ function createCake() {
     for (let i=0;i<2;i++) {
       const y=580+i*53;
       oval(1067,y,21,21,i?pink:teal,ink,3);
-      label(i?'B':'A',1067,y,24,milk);
+      label(i?'R':'L',1067,y,24,milk);
       label(i?'Hint':'Pick',1151,y,27);
     }
   }
