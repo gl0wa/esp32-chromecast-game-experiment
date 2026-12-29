@@ -1,4 +1,47 @@
-# AtomS3 and original Atom JoyStick
+# Hardware
+
+See the [board and controller table](../README.md#choose-a-board-and-controller)
+for the four installer options. Both headless builds use a BLE gamepad as
+Player 1 and skip the display and I²C joystick driver. The DevKit target is
+the Espressif ESP32-S3-DevKitC-1 N8 with 8 MB QIO flash and no PSRAM.
+Use its native USB connector for both flashing and setup.
+
+## Hardware acceptance
+
+Earlier [bench results](results.md) cover the display AtomS3 and Google TV
+Streamer. A Stadia pad also worked as P2 on that AtomS3. Repeat the checks
+below on the AtomS3 Lite, an AtomS3 without its base and the DevKit N8.
+Record the board revision, firmware profile, controller and TV model for each run.
+
+1. Follow [USB setup](../README.md#install-from-chrome-or-edge) through Cast
+   registration. Check the profile and IP with **Read device**, then open
+   `http://ATOM_IP/health` from the LAN. Open BLE pairing over USB, move a
+   stick on the gamepad and refresh its connection status.
+2. With no saved TV, scan for several TVs and verify that **A** cannot
+   launch until you select one. Save a TV by name and restart. With that TV
+   offline, verify that **A** cannot launch on a different TV. Bring it
+   back and rescan with **R3**. On a fresh board, also test launch with a
+   single discoverable TV and no saved preference.
+3. Close the installer, power the board from a USB charger and wake the pad.
+   Confirm it reconnects without another pairing window.
+4. Press **A** to launch on the saved TV. Test **A** to select a game,
+   both sticks and shoulders, **R3** for diagnostics, a one-second **A**
+   hold for the menu and **B** to stop. Start another Cast app for testing
+   and check that replacement needs a second press.
+5. Play for 15 minutes. Switch the pad off and back on. Check for stuck
+   inputs, resets and dropouts, then stop and relaunch three times.
+6. On each profile, [configure OTA](../README.md#update-over-wi-fi).
+   Verify that an incorrect password fails and that an active game blocks
+   an update. Stop Cast, upload a known newer build of the same profile,
+   then verify the new build, saved TV, controller and launch after reboot.
+   Keep passwords and serial captures out of test reports.
+
+For display builds, repeat the launch and stop checks with the display
+button and steer with the JoyStick. On `ble`, confirm that P2 can join
+and leave Reef Rescue while the JoyStick retains menu control.
+See also the [battery-only checks](results.md#standalone-acceptance).
+
+## AtomS3 and original Atom JoyStick
 
 Seat the display-equipped AtomS3 in the base. Call `padBegin()` after
 `M5.begin()` with both sticks released. M5Unified owns the internal I²C bus
