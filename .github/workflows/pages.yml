@@ -28,6 +28,8 @@ jobs:
           node --check web/game.js
           node tests/receiver.mjs
           node tests/audio.mjs
+          c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/hid-pad.cpp src/HidPad.cpp -o /tmp/atomcast-hid-test
+          /tmp/atomcast-hid-test
           npm ci --prefix installer
           npm test --prefix installer
           npm run build --prefix installer

@@ -8,6 +8,8 @@
 
 #include <atomic>
 
+#include "HidPad.h"
+
 namespace {
 const NimBLEUUID hidService(uint16_t(0x1812)), hidReport(uint16_t(0x2a4d));
 constexpr uint32_t pairWindow = 30000;
@@ -65,9 +67,13 @@ Pad snapshot() {
   return p;
 }
 
-// Xbox Series X|S gamepad appearance and Microsoft pairing advertisement.
-// Only consider controllers that are themselves in pairing mode.
-NimBLEAddress findPairingPad() {
+enum class Profile : uint8_t { Generic, Xbox, Stadia };
+struct Peer {
+  ble_addr_t address{};
+  Profile profile = Profile::Xbox; // The original firmware stored only Xbox peers.
+};
+
+NimBLEAddress findPairingPad(Profile& profile, const NimBLEAddress* rejected, size_t count) {
   auto scan = NimBLEDevice::getScan();
   scan->setActiveScan(true);
   scan->setMaxResults(24);
@@ -75,18 +81,34 @@ NimBLEAddress findPairingPad() {
   scan->setWindow(40);
   NimBLEAddress found{};
   for (auto device : scan->getResults(1200)) {
-    if (device->isConnectable() && device->getAppearance() == 0x03c4 &&
-        device->isAdvertisingService(hidService) &&
-        device->getManufacturerData() == std::string("\x06\x00\x03\x00\x80", 5)) {
-      found = device->getAddress();
-      break;
+    if (!device->isConnectable()) continue;
+    const auto address = device->getAddress();
+    bool skipped = false;
+    for (size_t i = 0; i < count; ++i) skipped |= rejected[i] == address;
+    if (skipped) continue;
+    const auto name = device->getName();
+    const auto appearance = device->getAppearance();
+    if (device->getManufacturerData() == std::string("\x06\x00\x03\x00\x80", 5) &&
+        appearance == 0x03c4 && device->isAdvertisingService(hidService)) {
+      profile = Profile::Xbox;
+    } else if (name.compare(0, 6, "Stadia") == 0) {
+      // Stadia firmware may advertise the name in the scan response.
+      profile = Profile::Stadia;
+    } else if (device->isAdvertisingService(hidService) &&
+               (appearance == 0x03c3 || appearance == 0x03c4 || appearance == 0x03c0 ||
+                !device->haveAppearance())) {
+      profile = Profile::Generic;
+    } else {
+      continue;
     }
+    found = address;
+    break;
   }
   scan->clearResults();
   return found;
 }
 
-bool secure(NimBLEClient &client, const NimBLEAddress &address, bool pairing) {
+bool secure(NimBLEClient &client, NimBLEAddress &address, bool pairing) {
   // Start security once. secureConnection() would retry with fresh pairing
   // automatically on a missing key, which requires a new local hold here.
   if (pairing ? !pairingOpen() : !NimBLEDevice::isBonded(address)) return false;
@@ -94,21 +116,63 @@ bool secure(NimBLEClient &client, const NimBLEAddress &address, bool pairing) {
   uint32_t started = millis();
   while (client.isConnected() && millis() - started < 8000) {
     auto info = client.getConnInfo();
-    if (info.isEncrypted() && info.isBonded() && NimBLEDevice::isBonded(address))
-      return info.getIdAddress() == address;
+    if (info.isEncrypted() && info.isBonded()) {
+      const auto identity = info.getIdAddress();
+      if ((!pairing && identity != address) || !NimBLEDevice::isBonded(identity)) return false;
+      address = identity;
+      return true;
+    }
     delay(25);
   }
   return false;
 }
 
-bool subscribe(NimBLEClient &client) {
+Profile identify(NimBLEClient& client, Profile fallback) {
+  auto info = client.getService(NimBLEUUID(uint16_t(0x180a)));
+  auto pnp = info ? info->getCharacteristic(NimBLEUUID(uint16_t(0x2a50))) : nullptr;
+  if (!pnp) return fallback;
+  const auto id = pnp->readValue();
+  if (id.size() != 7 || id.data()[0] != 2) return fallback; // USB vendor ID source.
+  const unsigned vendor = id.data()[1] | (id.data()[2] << 8);
+  const unsigned product = id.data()[3] | (id.data()[4] << 8);
+  if (vendor == 0x18d1 && product == 0x9400) return Profile::Stadia;
+  if (vendor == 0x045e) return Profile::Xbox;
+  return fallback;
+}
+
+bool subscribeHid(NimBLERemoteService& hid, Profile profile) {
+  const auto& characteristics = hid.getCharacteristics(true);
+  auto map = hid.getCharacteristic(NimBLEUUID(uint16_t(0x2a4b)));
+  if (!map) return false;
+  const auto descriptor = map->readValue();
+  for (auto c : characteristics) {
+    if (c->getUUID() != hidReport || !c->canNotify()) continue;
+    auto reference = c->getDescriptor(NimBLEUUID(uint16_t(0x2908)));
+    if (!reference) continue;
+    const auto ref = reference->readValue();
+    if (ref.size() != 2 || ref.data()[1] != 1) continue;
+    HidPad decoder;
+    if (!decoder.load(descriptor.data(), descriptor.size(), ref.data()[0], profile != Profile::Generic))
+      continue;
+    if (c->subscribe(true, [decoder](NimBLERemoteCharacteristic*, uint8_t* bytes, size_t size, bool) {
+          Pad p{};
+          if (decoder.decode(bytes, size, p)) store(p);
+        }, true))
+      return true;
+  }
+  return false;
+}
+
+bool subscribe(NimBLEClient &client, Profile profile) {
   auto hid = client.getService(hidService);
   if (!hid) return false;
-  bool subscribed = false;
-  for (auto c : hid->getCharacteristics(true)) {
-    if (c->getUUID() != hidReport || !c->canNotify()) continue;
-    if (c->canRead()) c->readValue();
-    if (c->subscribe(true, report, true)) subscribed = true;
+  bool subscribed = subscribeHid(*hid, profile);
+  if (!subscribed && profile == Profile::Xbox) {
+    for (auto c : hid->getCharacteristics(true)) {
+      if (c->getUUID() != hidReport || !c->canNotify()) continue;
+      if (c->canRead()) c->readValue();
+      if (c->subscribe(true, report, true)) subscribed = true;
+    }
   }
   if (!subscribed) return false;
   uint32_t started = millis();
@@ -133,15 +197,28 @@ void worker(void *) {
   client->setConnectRetries(0);
   client->setConnectTimeout(2000);
   client->setConnectionParams(8, 16, 0, 150, 160, 48);
-  ble_addr_t peer{};
-  if (saved.getBytesLength("peer") == sizeof peer) saved.getBytes("peer", &peer, sizeof peer);
-  NimBLEAddress known(peer);
+  Peer peer;
+  if (saved.getBytesLength("pad") == sizeof peer) {
+    saved.getBytes("pad", &peer, sizeof peer);
+  } else if (saved.getBytesLength("peer") == sizeof peer.address) {
+    saved.getBytes("peer", &peer.address, sizeof peer.address);
+  }
+  NimBLEAddress known(peer.address);
+  NimBLEAddress rejected[8];
+  size_t rejectedCount = 0;
+  uint32_t rejectedWindow = 0;
   for (;;) {
     const bool pairing = pairingOpen();
+    const auto window = pairUntil.load();
+    if (window != rejectedWindow) {
+      rejectedWindow = window;
+      rejectedCount = 0;
+    }
     NimBLEAddress address = known;
+    Profile profile = peer.profile;
     if (pairing) {
       state = State::Pairing;
-      address = findPairingPad();
+      address = findPairingPad(profile, rejected, rejectedCount);
       if (address.isNull() || !pairingOpen()) {
         delay(50);
         continue;
@@ -156,13 +233,21 @@ void worker(void *) {
       state = State::Reconnecting;
     }
 
-    // Xbox has no keyboard or PIN. Use Just Works with Secure Connections
-    // enabled. Only offer to create a bond during local pairing.
+    // Bond only inside the local window. Reconnect still requires encryption
+    // using the saved bond.
     NimBLEDevice::setSecurityAuth(pairing, false, true);
-    if (client->connect(address) && secure(*client, address, pairing) && subscribe(*client)) {
-      if (pairing && known != address) {
-        if (saved.putBytes("peer", address.getBase(), sizeof peer) == sizeof peer) {
-          if (!known.isNull()) NimBLEDevice::deleteBond(known);
+    const auto advertised = address;
+    const bool encrypted = client->connect(address) && secure(*client, address, pairing);
+    if (encrypted && pairing && profile != Profile::Xbox) profile = identify(*client, profile);
+    const bool ready = encrypted && subscribe(*client, profile);
+    if (ready) {
+      if (pairing) {
+        Peer next;
+        next.address = *address.getBase();
+        next.profile = profile;
+        if (saved.putBytes("pad", &next, sizeof next) == sizeof next) {
+          if (!known.isNull() && known != address) NimBLEDevice::deleteBond(known);
+          peer = next;
           known = address;
         }
       }
@@ -173,6 +258,10 @@ void worker(void *) {
       Serial.println("BLE P2 disconnected");
     }
     if (client->isConnected()) client->disconnect();
+    if (pairing && !ready) {
+      if (encrypted && address != known) NimBLEDevice::deleteBond(address);
+      if (rejectedCount < sizeof rejected / sizeof rejected[0]) rejected[rejectedCount++] = advertised;
+    }
     store({});
     state = pairingOpen() ? State::Pairing : State::Reconnecting;
     for (int i = 0; i < 40 && !pairingOpen(); ++i) delay(100);
@@ -196,15 +285,15 @@ Pad blePadRead() { return state == State::Playing ? snapshot() : Pad{}; }
 
 const char *blePadStatus() {
   switch (state.load()) {
-    case State::Pairing: return "P2: Pair Xbox now";
-    case State::Connecting: return "P2: Move Xbox stick";
+    case State::Pairing: return "P2: Pair gamepad";
+    case State::Connecting: return "P2: Move gamepad";
     case State::Failed: return "BLE unavailable";
     case State::Playing: return nullptr;
     default: break;
   }
   // Alternate with the IP/stop hint.
-  if (pairingOpen()) return "P2: Pair Xbox now";
+  if (pairingOpen()) return "P2: Pair gamepad";
   if (millis() % 6000 >= 2500) return nullptr;
-  return state == State::Reconnecting ? "P2: Reconnecting" : "Hold 2s: Pair Xbox";
+  return state == State::Reconnecting ? "P2: Reconnecting" : "Hold 2s: Pair pad";
 }
 #endif

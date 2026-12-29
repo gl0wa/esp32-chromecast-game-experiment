@@ -143,18 +143,29 @@ and Escape for the menu. Click a game picture to start or its score to return.
 
 ## Bluetooth co-op experiment
 
-The AtomS3 can act as a Bluetooth LE host for a second controller. The
-experimental build targets the Xbox Series X|S Wireless Controller
-(model 1914) with current BLE firmware. The ESP32-S3 supports Bluetooth LE.
-Controllers that require Bluetooth Classic are incompatible with this setup.
+The AtomS3 can pair one Bluetooth LE controller as Player 2.
+
+| Controller | Requirements | Pairing mode |
+| --- | --- | --- |
+| Google Stadia | Google's Bluetooth mode firmware | Hold **Y + Stadia** until the light flashes orange |
+| Xbox Wireless | Model 1914, Xbox One S model 1708, or Elite Series 2 model 1797 with BLE firmware v5 or later | Hold the **Pair** button until the Xbox logo flashes rapidly |
+| Generic BLE HID gamepad or joystick | Bluetooth HID Game Pad or Joystick mode with a standard input report | Select the controller's BLE gamepad mode and follow its pairing instructions |
+
+The generic profile uses X/Y or a D-pad for movement and supports right
+sticks declared as Rx/Ry or Z/Rz. It assumes buttons 5/6 are the shoulders
+and 11/12 are stick clicks. The Stadia and Xbox profiles use their own
+button numbering. Compatibility varies with the controller and firmware.
+PS3 DualShock 3, PS4 DualShock 4, and other Bluetooth Classic-only pads
+cannot pair directly with the AtomS3. [Controller protocol reference](https://bluepad32.readthedocs.io/en/latest/supported_gamepads/)
 
 Build the experiment with `pio run -e ble`. To install it over USB, add
 `-t upload --upload-port PORT` and substitute your Atom's serial port.
 The build uses existing USB provisioning for Wi-Fi and the Cast app ID.
 
 1. Hold the Atom display button for two seconds to open a 30-second pairing window.
-2. Hold the Xbox controller's Pair button until its logo flashes rapidly.
-3. Move an Xbox stick when the Atom prompts you. Look for **P2** on its screen.
+2. Put the controller in pairing mode using the steps above. Keep other
+   gamepads out of pairing mode.
+3. Move a stick or press the D-pad when the Atom prompts you. Look for **P2** on its screen.
 4. Open **Reef Rescue**. Player 2 can join an active rescue.
 
 Wake the saved controller to reconnect. Turn it off before pairing a
@@ -169,6 +180,8 @@ supports both Cast V2 and WebSocket input. Bluetooth pairing and radio
 performance still need a test on the physical Atom and controller.
 With the TV session closed and the second controller connected, use
 `node tests/host.mjs ATOM_IP --two-player` to check both input streams.
+Run the host-side HID mapping checks with
+`c++ -std=c++11 -Iinclude tests/hid-pad.cpp src/HidPad.cpp -o /tmp/atomcast-hid-test && /tmp/atomcast-hid-test`.
 
 ## Compare controller transports
 
