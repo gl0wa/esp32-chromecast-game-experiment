@@ -141,6 +141,32 @@ browser. Use arrows or WASD, Enter to play, U/J/K/L for the right stick
 (up/left/down/right), C and Space for the shoulders, I for diagnostics
 and Escape for the menu. Click a game picture to start or its score to return.
 
+## Bluetooth co-op experiment
+
+The AtomS3 can act as a Bluetooth LE host for a second controller. The
+experimental build targets the Xbox Series X|S Wireless Controller
+(model 1914) with current BLE firmware. The ESP32-S3 supports Bluetooth LE.
+Controllers that require Bluetooth Classic are incompatible with this setup.
+
+Build the experiment with `pio run -e ble`. To install it over USB, add
+`-t upload --upload-port PORT` and substitute your Atom's serial port.
+The build uses existing USB provisioning for Wi-Fi and the Cast app ID.
+
+1. Hold the Atom display button for two seconds to open a 30-second pairing window.
+2. Hold the Xbox controller's Pair button until its logo flashes rapidly.
+3. Move an Xbox stick when the Atom prompts you. Look for **P2** on its screen.
+4. Open **Reef Rescue**. Player 2 can join an active rescue.
+
+Both submarines use the left stick to swim, the right stick to aim a
+bubble wand, and the shoulder buttons for boost and sonar. Either player
+can rescue animals, collect pearls, and reach the home shell. The Atom
+JoyStick controls the menus. The second player can leave a rescue in
+progress and their rescued animals will follow Player 1. The receiver
+supports both Cast V2 and WebSocket input. Bluetooth pairing and radio
+performance still need a test on the physical Atom and controller.
+With the TV session closed and the second controller connected, use
+`node tests/host.mjs ATOM_IP --two-player` to check both input streams.
+
 ## Compare controller transports
 
 Cast V2 uses the existing TLS connection and the app transport ID. The
