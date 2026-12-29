@@ -151,3 +151,18 @@ all six games. After closing Chrome, the minimum free heap for this boot was
 The automated receiver test drives simulated Cast messages through the
 menu and all six games, including a complete flight route and score
 restoration. It does not measure TV rendering speed or battery life.
+
+### TV menu and handheld UI
+
+The user confirmed that the six-game build opened on the Living Room TV,
+the left stick moved the highlight, clicking opened a game, and holding
+the stick returned to the menu.
+
+The subsequent display build was flashed over USB with saved configuration
+intact. The Atom detected the joystick, found three displays among eight
+services and completed TCP + TLS in 605 ms. At 10 seconds it reported
+179,896 bytes free heap, 168,752 minimum and 163,828 largest allocation.
+All nine files served by the board matched the checkout. The battery
+registers reported implausible values around 183 mV, so the UI hides the
+voltage. The sample screens in the README use desktop M5GFX rendering
+and synthetic values. Physical readability still needs a visual check.

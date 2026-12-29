@@ -9,6 +9,7 @@
 #include "Controller.h"
 #include "Host.h"
 #include "Pad.h"
+#include "Screen.h"
 
 esp32cast::Sender cast;
 Pad pad;
@@ -69,71 +70,8 @@ void discover() {
   display();
 }
 
-void display() {
-  auto &d = M5.Display;
-  d.startWrite();
-  d.fillScreen(0x10E5);
-  d.setTextWrap(false);
-  d.setTextSize(1);
-  d.setTextColor(0x4FFB);
-  d.setCursor(4, 4);
-  d.print("ATOMCAST");
-  if (network && tv.count) {
-    d.setCursor(88, 4);
-    d.printf("%d/%d", tv.selected + 1, tv.count);
-  }
-  if (!network || !tv.count) {
-    d.setTextSize(2);
-    d.setCursor(4, 38);
-    d.print(cast.status());
-    d.setTextSize(1);
-    d.setCursor(4, 76);
-    if (!settings.ssid[0])
-      d.print("Open web installer");
-    else if (cast.status() == "No TVs")
-      d.print("Press to rescan");
-  } else if (cast.playing()) {
-    d.setCursor(4, 22);
-    d.printf("%.20s", tv.entries[tv.selected].name.c_str());
-    d.setTextColor(TFT_WHITE);
-    d.setTextSize(2);
-    d.setCursor(4, 43);
-    d.printf("Stars %d", stars());
-    d.setTextSize(1);
-    d.setCursor(4, 71);
-    d.printf("%s  %s", cast.status().c_str(), hasController() ? "WS" : castLive() ? "V2" : "--");
-    d.setCursor(4, 86);
-    d.print(pad.connected ? "Pad" : "No pad");
-    if (pad.batteryMv > 2500) d.printf(" %dmV", pad.batteryMv);
-    d.setCursor(4, 104);
-    d.print("Display: stop");
-  } else {
-    int first = std::max(0, std::min(tv.selected - 1, tv.count - 4));
-    for (int i = first; i < tv.count && i < first + 4; i++) {
-      int y = 17 + (i - first) * 15;
-      bool active = i == tv.selected;
-      if (active) d.fillRoundRect(2, y, 124, 14, 3, 0x4FFB);
-      d.setTextColor(active ? 0x10E5 : TFT_WHITE);
-      d.setCursor(5, y + 3);
-      d.printf("%c%.18s", active ? '>' : ' ', tv.entries[i].name.c_str());
-    }
-    d.setTextColor(0x4FFB);
-    d.setCursor(4, 80);
-    d.printf("%.19s", cast.status().c_str());
-    d.setTextColor(TFT_WHITE);
-    d.setCursor(4, 93);
-    d.print(cast.status() == "Replace?" ? "Press to confirm"
-            : customConfigured()        ? "Press: Games"
-                                        : "Press: Baseline");
-    d.setCursor(4, 104);
-    d.print("L3: play  R3: scan");
-  }
-  d.setTextSize(1);
-  d.setTextColor(0xBE18);
-  d.setCursor(4, 117);
-  d.print(WiFi.localIP());
-  d.endWrite();
-}
+void display() { drawScreen(cast, tv, pad, network); }
+
 void setup() {
   Serial.begin(115200);
   M5.begin();
@@ -186,7 +124,7 @@ void loop() {
     publishController();
     if (websocket || !cast.playing()) publishPad(pad);
   }
-  if (now - draw > 400) {
+  if (now - draw >= 150) {
     draw = now;
     display();
   }
