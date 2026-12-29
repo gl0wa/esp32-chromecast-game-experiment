@@ -30,6 +30,10 @@ function createGarden() {
     if(b.progress<1) return;
     score++;
     count++;
+    if(stage===0) sounds.play('spring', 1.3, 0.18);
+    else if(stage===1) sounds.play('spark', 1.1, 0.18);
+    else if(count===beds.length) sounds.play('party', 1.1, 0.8);
+    else sounds.play('squish', 1.15, 0.18);
     burst(b.x,b.y,16);
     if(stage===2) flights.push({x:b.x,y:b.y,type:b.type,t:0});
     if(count===beds.length) {
@@ -61,6 +65,8 @@ function createGarden() {
     aiming=Math.hypot(p.u,p.v)>.12;
     tx=x+(aiming ? p.u*180 : 0);
     ty=y+(aiming ? p.v*165 : 0);
+    if(!rain && (p.a || p.pressA)) sounds.play('bubble', 0.85, 0.55);
+    if(!sunshine && (p.b || p.pressB)) sounds.play('spark', 1.35, 0.9);
     rain=p.a || p.pressA ? .45 : Math.max(0,rain-dt);
     sunshine=p.b || p.pressB ? .9 : Math.max(0,sunshine-dt);
     wide=rain>0;

@@ -138,6 +138,7 @@ function connect() {
   };
 }
 function stop() {
+  sounds.stop();
   running = false;
   clearTimeout(retry);
   const old = socket;
@@ -305,6 +306,8 @@ function reportView(force = false) {
   lastView = view;
 }
 function enter() {
+  sounds.unlock();
+  sounds.play('spark', 1, 0.20);
   playing = true;
   armed = false;
   hold = edges = 0;
@@ -312,6 +315,7 @@ function enter() {
   score = games[selected].points;
 }
 function leave() {
+  sounds.stop();
   games[selected].points = score;
   playing = false;
   latched = true;
@@ -328,6 +332,7 @@ const directions = {
   KeyS: [0, 1]
 };
 function moveSelection(dx, dy) {
+  sounds.play('pop', 1.15, 0.10);
   const col = selected % 3;
   selected =
     Math.abs(dx) > Math.abs(dy) ? selected - col + ((col + Math.sign(dx) + 3) % 3) : (selected + 3) % 6;
@@ -387,6 +392,7 @@ function update(dt) {
   const choose = edges;
   edges = 0;
   if (!playing) {
+    sounds.stick(p.u);
     const strength = Math.max(Math.abs(p.x), Math.abs(p.y));
     if (strength < 0.25) latched = false;
     if (!latched && strength > 0.49) {
@@ -470,6 +476,7 @@ function shelf() {
     ctx.restore();
   });
   const live = connected();
+  if (!diagnostics) label((live ? 'R stick' : 'M / +/-') + '  ' + sounds.status(), 1154, 66, 20, cream, 'center');
   pill(168, 630, 944, 58, '#112d51');
   oval(204, 659, 8, 8, live ? '#76e4aa' : '#ffb961');
   label(

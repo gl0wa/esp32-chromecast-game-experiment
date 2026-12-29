@@ -298,6 +298,8 @@ function createCake() {
   function match() {
     pop=1;
     const last=step===2;
+    if(last) sounds.play('party', 1, 0.8);
+    else sounds.play('squish', 1 + step * 0.2, 0.18);
     for(let i=0;i<(last?64:20);i++) {
       const a=Math.random()*tau, speed=160+Math.random()*330;
       bits.push({x:670,y:265,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-180,
@@ -309,6 +311,11 @@ function createCake() {
       choice=(goal[step]+1+order%2)%3;
     }
     dwell=idle=hint=0;
+  }
+
+  function showHint() {
+    if(!hint) sounds.play('sonar', 1.35, 0.8);
+    hint=2;
   }
 
   function update(dt,p) {
@@ -336,7 +343,8 @@ function createCake() {
       return;
     }
     idle+=dt;
-    hint=p.b||p.pressB?2:Math.max(0,hint-dt);
+    if(p.b || p.pressB) showHint();
+    else hint=Math.max(0,hint-dt);
     // A parked controller shouldn't complete the next customer's order.
     if(!dir) waitForRelease=false;
     if(waitForRelease) return;
@@ -344,6 +352,7 @@ function createCake() {
     // A held stick stops on the matching card so a child can keep pushing.
     if(dir && (dir!==direction || (repeat<=0 && choice!==goal[step]))) {
       choice=(choice+dir+3)%3;
+      sounds.play('pop', 1.3, 0.12);
       idle=dwell=0;
       repeat=.55;
     }
@@ -351,7 +360,7 @@ function createCake() {
     if(choice===goal[step]) {
       dwell+=dt;
       if(dwell>=.65 || p.pressA || p.a) match();
-    } else if(p.pressA) hint=2;
+    } else if(p.pressA) showHint();
   }
 
   function icon() {

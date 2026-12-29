@@ -35,7 +35,9 @@ function createMoon() {
       if((f.life-=dt)<=0) particles.splice(i,1);
     }
     const jump = p.a || p.y < -0.55;
-    boost = (p.b || p.y>0.6) && !launch;
+    const thrust = (p.b || p.y>0.6) && !launch;
+    if(thrust && !boost) sounds.play('whoosh', 1.25, 0.65);
+    boost = thrust;
     if(launch) {
       launch += dt;
       if(launch >= 2.6) {
@@ -44,6 +46,7 @@ function createMoon() {
     }
     if(!launch && grounded && ((jump && !jumping) || p.pressA)) {
       vy=-525; grounded=false;
+      sounds.play('spring', 1, 0.25);
       burst(x,y+20,8,[white,mint]);
     }
     jumping=jump;
@@ -65,7 +68,10 @@ function createMoon() {
       } else {
         vy+=905*h; y+=vy*h;
         if(y>=ground) {
-          if(vy>210) burst(x,y+20,9,[white,'#c7abff']);
+          if(vy>210) {
+            sounds.play('thunk', 0.8, 0.30);
+            burst(x,y+20,9,[white,'#c7abff']);
+          }
           y=ground; vy=0; grounded=true;
         }
       }
@@ -80,6 +86,7 @@ function createMoon() {
       if(hypot(x+dx-sx,y+dy-sy)<69 || hypot(x-sx,y-50-sy)<103 ||
           (!(i%2) && Math.abs(x-sx)<67)) {
         collected|=1<<i;
+        sounds.play('spark', i%2 ? 1.3 : 1, 0.12);
         if(!(i%2)) fuel++;
         score+=i%2 ? 3 : 1;
         burst(sx,sy,18,[white,i%2 ? mint : sun]);
@@ -87,6 +94,8 @@ function createMoon() {
     }
     if(!launch && fuel===6 && x>=base+span-220) {
       launch=0.001; vx=0; score+=5;
+      sounds.play('party', 1.05, 0.8);
+      sounds.play('whoosh', 0.8, 0.5);
       burst(base+span,terrain(base+span)-170,50,[mint,sun,white,'#ff6e9a']);
     }
   }

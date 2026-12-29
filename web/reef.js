@@ -29,6 +29,7 @@ function createReef() {
 
   function update(dt,p) {
     t += dt;
+    if ((p.a || p.pressA) && !boost) sounds.play('whoosh', 0.8, 0.65);
     boost = p.a || p.pressA;
     const speed = boost ? 489 : 307, k = 1-Math.exp(-10*dt);
     const scale = speed / Math.max(1,hypot(p.x,p.y));
@@ -41,7 +42,10 @@ function createReef() {
     wand.x = clamp(sub.x + p.u*reach,22,1258);
     wand.y = clamp(sub.y + p.v*reach,94,640);
     if (pulse >= 0 && (pulse += dt) > .84) pulse = -1;
-    if ((p.pressB || p.b) && pulse < 0) pulse = 0;
+    if ((p.pressB || p.b) && pulse < 0) {
+      sounds.play('sonar', 1, 0.80);
+      pulse = 0;
+    }
 
     for (let i=pops.length-1;i>=0;i--) {
       const q = pops[i];
@@ -73,6 +77,9 @@ function createReef() {
       if (!stage) friends.push({...g,face:-1});
       burst(g.x,g.y,stage === 2 ? 54 : 16);
       score += [10,5,25][stage];
+      if (stage === 0) sounds.play('bubble', 1.1, 0.13);
+      else if (stage === 1) sounds.play('spark', 1.25, 0.13);
+      else sounds.play('party', 0.95, 0.8);
       goals.splice(i,1);
     }
     if (!goals.length) begin(stage+1);
