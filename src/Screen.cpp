@@ -188,17 +188,25 @@ void icon(int game) {
       lcd.fillTriangle(44, 49, 86, 40, 64, 57, cloud);
       lcd.fillTriangle(58, 53, 86, 40, 64, 57, sky);
       break;
+    case 7:
+      lcd.fillEllipse(64, 64, 31, 7, coral);
+      lcd.fillCircle(64, 48, 16, sky);
+      lcd.drawCircle(64, 48, 16, navy);
+      lcd.drawEllipse(64, 49, 15, 7, mint);
+      lcd.fillCircle(59, 42, 4, cloud);
+      break;
   }
 }
 
 void play(const Pad& pad, const String& state) {
   static const char* names[] = {"Little Airplane", "Reef Rescue", "Magic Garden",
                                 "Tiny Builders",   "Moon Buggy",  "Cake Shop",
-                                "Sky Valley 3D"};
-  static const int tint[] = {sky, mint, green, gold, lilac, pink, sky};
+                                "Sky Valley 3D", "Marble Run"};
+  static const int tint[] = {sky, mint, green, gold, lilac, pink, sky, mint};
   int view = gameView();
-  int game = view % 7;
-  bool menu = view >= 0 && view < 7;
+  constexpr int count = sizeof names / sizeof names[0];
+  int game = view % count;
+  bool menu = view >= 0 && view < count;
   int accent = view < 0 ? mint : tint[game];
   if (menu) {
     lcd.fillRoundRect(4, 21, 120, 66, 9, accent);

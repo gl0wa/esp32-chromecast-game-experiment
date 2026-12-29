@@ -20,6 +20,7 @@ extern const char gardenJS[] asm("_binary_web_garden_js_start");
 extern const char buildJS[] asm("_binary_web_build_js_start");
 extern const char moonJS[] asm("_binary_web_moon_js_start");
 extern const char cakeJS[] asm("_binary_web_cake_js_start");
+extern const char marbleJS[] asm("_binary_web_marble_js_start");
 extern const char sky3dJS[] asm("_binary_web_sky3d_js_start");
 
 namespace {
@@ -137,7 +138,7 @@ bool startHost() {
          route("/build.js", buildJS) &&
          route("/moon.js", moonJS) &&
          route("/cake.js", cakeJS) &&
-         route("/sky3d.js", sky3dJS) &&
+         route("/sky3d.js", sky3dJS) && route("/marble.js", marbleJS) &&
          route("/health", nullptr) && route("/debug", nullptr) &&
          route("/controller", nullptr, true);
 }

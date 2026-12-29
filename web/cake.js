@@ -10,7 +10,7 @@ function createCake() {
   const sweets = [pink, gold, mint, '#b890ff', milk];
   let t = 0, order = 0, step = 0, choice = 1, dwell = 0, hint = 0;
   let direction = 0, repeat = 0, pop = 0, spin = 0, served = 0, idle = 0;
-  let waitForRelease = false;
+  let waitForRelease = false, wish = false;
   const bits = [];
   // Each set of 27 orders includes every recipe once.
   function recipe() {
@@ -287,11 +287,16 @@ function createCake() {
     preview.push(choice);
     at(670,374,1.15+pop*.1,()=>cake(preview[0],preview[1],preview[2],spin));
     if (served) {
+      if (order % 3 === 2) {
+        box(659,239,16,63,5,pink,ink);
+        for(let i=0;i<3;i++) box(660,252+i*14,14,5,2,milk);
+        if(!wish) oval(667,225,9,16+2*Math.sin(t*18),gold);
+      }
       box(301,545,678,113,55,teal,ink,6);
-      label('Delicious!',640,605,55,milk);
+      label(order%3===2 && !wish ? 'Make a wish!' : 'Delicious!',640,605,55,milk);
       for(let i=0;i<3;i++) heart(100+i*87,180-((t*68+i*32)%105),.7);
     } else tray();
-    for(const b of bits) at(b.x,b.y,b.life,()=>box(-6,-10,12,20,5,b.color),b.vx*t*.03);
+    for(const b of bits) at(b.x,b.y,b.life,()=>box(-6,-10,12,20,5,b.color),b.angle);
     c.restore();
   }
 
@@ -303,9 +308,9 @@ function createCake() {
     for(let i=0;i<(last?64:20);i++) {
       const a=Math.random()*tau, speed=160+Math.random()*330;
       bits.push({x:670,y:265,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-180,
-        color:sweets[i%5],life:1});
+        color:sweets[i%5],life:1,angle:a,spin:Math.random()*7-3.5});
     }
-    if(last) { score++; served=2.2; }
+    if(last) { score++; served=order%3===2?3.5:2.2; wish=false; }
     else {
       step++;
       choice=(goal[step]+1+order%2)%3;
@@ -325,12 +330,18 @@ function createCake() {
     for(let i=bits.length-1;i>=0;i--) {
       const b=bits[i];
       b.x+=b.vx*dt; b.y+=b.vy*dt; b.vy+=600*dt;
+      b.angle+=b.spin*dt;
       b.life-=dt*.8;
       if(b.life<=0) bits.splice(i,1);
     }
     const axis=Math.abs(p.x)>=Math.abs(p.y)?p.x:p.y;
     const dir=Math.abs(axis)>.5?Math.sign(axis):0;
     if(served) {
+      if(order%3===2 && !wish && (p.pressA || p.pressB || Math.abs(axis)>.5 || served<1.3)) {
+        wish=true;
+        score++;
+        sounds.play('whoosh',1.25);
+      }
       waitForRelease=!!dir;
       served=Math.max(0,served-dt);
       if(!served) {

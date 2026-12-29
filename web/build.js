@@ -16,6 +16,8 @@ function createBuild() {
   const level = i => i < 3 ? 442 : 326;
   let stage = 0, row = 0, time = 0, x = yard(1), y = 235;
   let held = -1, focus = -1, dwell = 0, pause = 0, delivery = 0, moved = false;
+  const projects = ['Sandcastle', 'Toy Train', 'Friendly Robot'];
+  let finished = 0;
   const placed = new Set(), sparks = [];
   function source(i) { return yard((i + 1 + (stage + row) % 2) % 3); }
   function burst(px, py, count) {
@@ -76,11 +78,17 @@ function createBuild() {
           held = -1;
           score++;
           const done = placed.size === 6;
-          if (done) sounds.play('party', 0.9, 0.8);
-          else sounds.play('thunk', 0.95 + placed.size * 0.03, 0.18);
+          if (done) {
+            finished++;
+            score+=3;
+            sounds.play('party', 0.9, 0.8);
+            burst(760,354,40);
+            burst(1060,354,40);
+          } else {
+            sounds.play('thunk', 0.95 + placed.size * 0.03, 0.18);
+          }
           burst(x,y+64,done ? 66 : 13);
           if (placed.size%3 === 0) pause = done ? 2.7 : .65;
-          if (done) { burst(760,354,40); burst(1060,354,40); }
         }
       }
     } else dwell = 0;
@@ -338,6 +346,10 @@ function createBuild() {
       }
     }
     if(placed.size===6) {
+      box(442,123,378,54,24,ink);
+      c.fillStyle=white; c.textAlign='center'; c.font='bold 27px sans-serif';
+      c.fillText(projects[stage]+' ready!  ★ '+finished,631,158);
+
       for(let i=-1;i<=1;i++) star(915+i*78,247+Math.abs(i)*30+6*Math.sin(time*6+i),i===0?43:32);
     }
     for(const s of sparks) {

@@ -11,7 +11,7 @@ function createSky3D() {
   const rainbow = ['#ff486a', '#ff9337', gold, '#53e599', '#42ccff', '#a079ff', '#ff85d0'];
   let stage = 0, progress = 0, party = 0, wave = 0, next = 29;
   let distance = 0, x = 0, y = 6, vx = 0, vy = 0, u = 0, v = 0;
-  let boost = false, turbo = 0, magnet = 0;
+  let boost = false, turbo = 0, magnet = 0, rings = 0;
   const items = [], sparks = [];
   function burst(n) {
     for (let i = 0; i < n; i++) {
@@ -71,7 +71,7 @@ function createSky3D() {
       party -= dt;
       if (party > 0) return;
       stage = (stage + 1) % 3;
-      wave = progress = 0;
+      wave = progress = rings = 0;
       next = distance + 28;
     }
     populate();
@@ -96,7 +96,12 @@ function createSky3D() {
           continue;
         }
         score += stage + 1;
-        if (o.kind) sounds.play('spring', 1.15, 0.25);
+        if (o.kind) {
+          rings++;
+          score += rings % 3 === 0 ? 4 : 1;
+          burst(rings % 3 === 0 ? 36 : 20);
+          sounds.play('spring', 1.1 + (rings % 3) * .1, 0.25);
+        }
         else sounds.play('spark', 1 + progress / 36, 0.12);
         if (++progress === 10) {
           sounds.play('party', 1, 0.8);
@@ -335,6 +340,10 @@ function createSky3D() {
     ctx.restore();
     pill(335, 18, 610, 53, ink);
     label(world[0], 493, 53, 24, cream, 'center');
+    if (rings) {
+      pill(966, 18, 250, 53, ink);
+      label('Rainbow gates ×' + rings, 1091, 53, 23, cream, 'center');
+    }
     for (let j = 0; j < 10; j++) {
       if (j < progress) star(656 + j * 29, 44, 13);
       else oval(656 + j * 29, 44, 9, 9, '#496988');

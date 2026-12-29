@@ -1,6 +1,7 @@
 'use strict';
 
-function createGarden() {
+function createGarden(context = ctx) {
+  let ctx = context;
   const tau = Math.PI * 2, ink = '#392d45', milk = '#fff9dc';
   const crops = [
     ['#e63755','#ff6972','#ff9eb1'], ['#f27425','#ffb332','#ffe06c'],
@@ -68,7 +69,7 @@ function createGarden() {
     if(!rain && (p.a || p.pressA)) sounds.play('bubble', 0.85, 0.55);
     if(!sunshine && (p.b || p.pressB)) sounds.play('spark', 1.35, 0.9);
     rain=p.a || p.pressA ? .45 : Math.max(0,rain-dt);
-    sunshine=p.b || p.pressB ? .9 : Math.max(0,sunshine-dt);
+    sunshine=p.b || p.pressB ? 1.85 : Math.max(0,sunshine-dt);
     wide=rain>0;
     target=null;
     helper=null;
@@ -100,9 +101,12 @@ function createGarden() {
         tend(b,dt*(wide ? 2.6 : 1.65));
     }
     if(sunshine>0) {
-      helper=beds.find(b=>b!==target && b.progress<1);
+      helper=beds.reduce((best,b) => {
+        if(b===target || b.progress===1) return best;
+        return !best || Math.hypot(b.x-hx,b.y-hy)<Math.hypot(best.x-hx,best.y-hy) ? b : best;
+      },null);
       if(helper) {
-        const f=1-Math.exp(-7*dt);
+        const f=1-Math.exp(-12*dt);
         hx+=(helper.x+62-hx)*f;
         hy+=(helper.y-50-hy)*f;
         if(Math.hypot(hx-helper.x,hy-helper.y)<100) tend(helper,dt*1.5);
@@ -236,12 +240,6 @@ function createGarden() {
     ctx.fillRect(0,0,1280,720);
     oval(935,76,62,62,'#fff9bd66');
     oval(935,76,47,47,'#ffe67d');
-    for(let i=0;i<5;i++) {
-      const u=(i*330+time*11)%1600-160, v=64+i%2*34;
-      oval(u,v,70,15,'#fffdf1');
-      oval(u-19,v-13,29,27,'#fffdf1');
-      oval(u+19,v-8,26,21,'#fffdf1');
-    }
     for(let i=0;i<6;i++) oval(i*260,202,218,92+i%2*21,i%2?'#79c994':'#52b498');
     ctx.fillStyle='#9cdc6b';
     ctx.fillRect(0,165,1280,555);
@@ -275,6 +273,18 @@ function createGarden() {
       box(u+10,v+15,1060,141,70,'#a55a40');
       for(let j=0;j<54;j++)
         oval(u+58+j*89%962,v+36+(j*j*17)%105,4+j%7,4,j%2?'#884637':'#c5744c',j);
+    }
+  }
+  let scenery;
+  function drawLandscape() {
+    if (scenery === undefined) scenery = cacheScenery(landscape, cached => { ctx = cached || context; });
+    if (scenery) ctx.drawImage(scenery,0,0);
+    else landscape();
+    for(let i=0;i<5;i++) {
+      const u=(i*330+time*11)%1600-160, v=64+i%2*34;
+      oval(u,v,70,15,'#fffdf1');
+      oval(u-19,v-13,29,27,'#fffdf1');
+      oval(u+19,v-8,26,21,'#fffdf1');
     }
   }
   function plant(b) {
@@ -323,7 +333,7 @@ function createGarden() {
   function draw() {
     ctx.save();
     ctx.lineCap='round';
-    landscape();
+    drawLandscape();
     for(const b of beds) plant(b);
     for(const d of dust) {
       const r=d.life*7;

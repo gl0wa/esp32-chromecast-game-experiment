@@ -3,7 +3,7 @@
 [**Install AtomCast from your browser**](https://gl0wa.github.io/esp32-chromecast-game-experiment/) · [ESP32 Cast sender library](https://github.com/gl0wa/esp32-cast)
 
 A button on an M5Stack AtomS3 launches a Cast Web Receiver over the LAN.
-The Atom serves six games from flash. The TV renders Canvas 2D. Controller input and
+The Atom serves eight games from flash. The TV renders them with Canvas 2D. Controller input and
 score feedback use Cast V2 custom messages by default, with a WebSocket
 mode for comparison and desktop testing. There is no desktop launch service.
 
@@ -110,7 +110,7 @@ voltage when the joystick reports a plausible reading.
 
 ## Play
 
-![AtomCast Playroom with six illustrated game choices](docs/playroom.png)
+![AtomCast Playroom with eight illustrated game choices](docs/playroom.png)
 
 Keep the sticks centered during startup. Launch AtomCast once, then tilt
 the left stick to highlight a picture on the TV. Center it between moves.
@@ -124,12 +124,14 @@ the receiver closes. The Atom shows the current game's stars.
 
 | Game | Left stick | Right stick | Left / right shoulder |
 | --- | --- | --- | --- |
-| Little Airplane | Follow star trails, fly through hoops, then carry letters to houses | Catch with a kite | Confetti magnet / boost |
-| Reef Rescue | Free sea creatures, collect pearls and bring friends home | Aim the bubble wand | Boost / sonar |
+| Little Airplane | Follow star trails, chain balloon pops, fly through hoops and deliver mail | Catch with a kite | Confetti magnet / boost |
+| Reef Rescue | Free sea creatures, collect drifting pearls and bring friends home | Aim the bubble wand | Boost / sonar |
 | Magic Garden | Hover over plants to water, pollinate and harvest | Aim ahead of the bee | Rain / sunshine |
 | Tiny Builders | Stop above a block, then its outline. Build a castle, train and robot | Fine crane adjustments | Magnet / guided placement |
-| Moon Buggy | Drive over hills to reach the rocket on three moons | Steer a collection drone | Jump / boost |
-| Cake Shop | Match sponge, icing and toppings to each customer's picture | Spin the cake | Pick / hint |
+| Moon Buggy | Drive over hills and bounce off geysers to reach the rocket | Steer a collection drone | Jump / boost |
+| Cake Shop | Match sponge, icing and toppings, then blow out birthday candles | Spin the cake | Pick / hint |
+| Sky Valley 3D | Guide a glider through rainbow gates and collect stars | Peek around | Magnet / boost |
+| Marble Run | Roll down toy tracks and steer toward ramps, bumpers and stars | Paint the marble and attract stars | Hop / boost |
 
 Click the right stick for diagnostics. RTT measures echo time on the active
 transport and packet age is time since receipt. Neither measures motion-to-photon delay.

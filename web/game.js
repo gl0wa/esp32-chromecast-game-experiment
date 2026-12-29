@@ -278,6 +278,23 @@ function panel() {
   label('R3  /  I    Diagnostics', 867, 632, 21);
 }
 
+// Keep detailed but stationary scenery off the per-frame draw path.
+function cacheScenery(draw, setContext) {
+  const layer = document.createElement('canvas');
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+  const cached = layer.getContext?.('2d');
+  if (!cached) return null;
+  setContext(cached);
+  try {
+    cached.lineCap = cached.lineJoin = 'round';
+    draw();
+  } finally {
+    setContext(null);
+  }
+  return layer;
+}
+
 // Only the selected game advances. Returning to the shelf pauses its world.
 const games = [
   ['Little Airplane', '#87dcff', createAir, 'Confetti magnet', 'Boost'],
@@ -286,7 +303,8 @@ const games = [
   ['Tiny Builders', '#ffbc68', createBuild, 'Magnet', 'Guide'],
   ['Moon Buggy', '#b2a1ff', createMoon, 'Jump', 'Boost'],
   ['Cake Shop', '#ffafc4', createCake, 'Decorate', 'Hint'],
-  ['Sky Valley 3D', '#79d8f8', createSky3D, 'Magnet', 'Boost']
+  ['Sky Valley 3D', '#79d8f8', createSky3D, 'Magnet', 'Boost'],
+  ['Marble Run', '#73e6bc', createMarble, 'Hop', 'Boost']
 ].map(([name, color, create, left, right]) => ({ name, color, world: create(), left, right, points: 0 }));
 let selected = 0,
   playing = false,
@@ -296,9 +314,9 @@ let selected = 0,
   hint = 0;
 let sentScore = 0,
   pulse = 0;
-const cardX = (i) => (i < 4 ? 193 + i * 298 : 342 + (i - 4) * 298);
+const cardX = (i) => 193 + (i % 4) * 298;
 const cardY = (i) => (i < 4 ? 228 : 468);
-// The Atom shows the highlighted game (0–6) or active game (7–13).
+// The Atom shows the highlighted game (0–7) or active game (8–15).
 let lastView = -1;
 function reportView(force = false) {
   const view = selected + (playing ? games.length : 0);
@@ -336,12 +354,9 @@ function moveSelection(dx, dy) {
   sounds.play('pop', 1.15, 0.10);
   if (Math.abs(dx) > Math.abs(dy)) {
     const start = selected < 4 ? 0 : 4;
-    const len = selected < 4 ? 4 : 3;
-    selected = start + ((selected - start + Math.sign(dx) + len) % len);
-  } else if (selected < 4) {
-    selected = selected === 0 ? 4 : Math.min(6, selected + 3);
+    selected = start + ((selected - start + Math.sign(dx) + 4) % 4);
   } else {
-    selected = Math.min(3, selected - 3);
+    selected = (selected + 4) % 8;
   }
 }
 addEventListener('keydown', (e) => {

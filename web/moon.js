@@ -23,6 +23,7 @@ function createMoon() {
         life:0.6+Math.random()*0.5,color:colors[i%colors.length]});
     }
   }
+  const geysers = [1040, 2110, 2860];
   function starPos(i) {
     const s = base + 410 + 535*Math.floor(i/2) + (i%2)*206;
     return [s,terrain(s)-(i%2 ? 262 : 89)+7*sin(t*3+i)];
@@ -42,6 +43,8 @@ function createMoon() {
       launch += dt;
       if(launch >= 2.6) {
         stage++; base+=span; launch=0; fuel=0; collected=0;
+        x=base; y=floor(x); cam=x-300;
+        grounded=true; vx=vy=tilt=0;
       }
     }
     if(!launch && grounded && ((jump && !jumping) || p.pressA)) {
@@ -63,6 +66,12 @@ function createMoon() {
       if(grounded) {
         vy=(ground-floor(prev))/h;
         y=ground;
+        const vent = geysers.find(s => Math.abs(x-base-s)<42);
+        if (!launch && vent !== undefined && Math.abs(vx)>85) {
+          grounded=false; vy=-455;
+          sounds.play('spring', 0.88, 0.3);
+          burst(x,y+20,14,[mint,white]);
+        }
         // A fast ascent carries the wheels clear of a crest.
         if(vy < -155 && floor(x+Math.sign(vx)*60)>ground+vy*60/Math.abs(vx)+7) grounded=false;
       } else {
@@ -261,6 +270,16 @@ function createMoon() {
     const w=worlds[stage%worlds.length];
     sky(w); landscape(w);
     if(base+span-cam<1410) rocket();
+    for(const vent of geysers) {
+      const s=base+vent, X=s-cam;
+      if(X< -40 || X>1320) continue;
+      const Y=terrain(s);
+      oval(X,Y,35,w[4],10);
+      for(let j=0;j<7;j++) {
+        const phase=(t*1.7+j/7)%1;
+        oval(X+18*sin(j*2.4),Y-phase*72,4+phase*6,mint+'aa');
+      }
+    }
     for(let i=0;i<12;i++) {
       if(collected & (1<<i)) continue;
       const [s,Y]=starPos(i),X=s-cam;

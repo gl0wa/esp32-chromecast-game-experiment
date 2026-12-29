@@ -82,16 +82,16 @@ function move(x=0,y=0,buttons=0,count=1) {
   }
 }
 move();
-assert.equal(run('games.length'),7);
+assert.equal(run('games.length'),8);
 assert.equal(run('playing'),false);
-for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[3,1000,0],[6,0,1000],[5,-1000,0],[4,-1000,0]]) {
+for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[3,1000,0],[7,0,1000],[6,-1000,0],[5,-1000,0],[4,-1000,0]]) {
   move(x,y,0,40);
   assert.equal(run('selected'),i,'one move per stick tilt');
   assert.equal(replies.findLast(msg=>msg.startsWith('view:')),'view:'+i);
   move();
   move(0,0,1,40);
   assert(run('playing'),'holding the entry press must not leave the game');
-  assert(replies.includes('view:'+(7+i)));
+  assert(replies.includes('view:'+(8+i)));
   move();
   move(0,0,3,40);
   assert(run('playing'),'transport chord must not leave the game');
@@ -99,6 +99,9 @@ for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[3,1000,0],[6,0,1000],[5,-1
   if (i===0) {
     move(0,0,12,30*52);
     for(const title of ['Star Valley','Sunset Rings','Moon Mail','Hooray!']) assert(labels.has(title),title);
+  } else if (i===7) {
+    move(0,0,0,30*90);
+    for(const title of ['Toybox Track','Candy Cascade','Aurora Spiral']) assert(labels.has(title),title);
   } else {
     move(1000,0,12,180);
   }
@@ -114,5 +117,5 @@ for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[3,1000,0],[6,0,1000],[5,-1
 move(0,-1000);
 move();
 move(0,0,1);
-assert.equal(run('score'),run('games[1].points'));
+assert.equal(run('score'),run('games[0].points'));
 console.log('Playroom navigation, scoring, pause and flight stages passed');
