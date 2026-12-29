@@ -172,6 +172,7 @@ setInterval(() => {
     ms = Math.max(1, Math.round(now - measuredAt));
   measuredAt = now;
   if (ping) rtt = null;
+  reportView(true); // Re-sync after reconnects and transport changes.
   send('stats:' + [ms, packets, frames, Math.round(maxGap), rtt ?? -1].join(','));
   fps = Math.round((frames * 1000) / ms);
   hz = Math.round((packets * 1000) / ms);
@@ -295,6 +296,14 @@ let sentScore = 0,
   pulse = 0;
 const cardX = (i) => 268 + (i % 3) * 372;
 const cardY = (i) => (i < 3 ? 230 : 482);
+// The Atom shows the highlighted game (0–5) or active game (6–11).
+let lastView = -1;
+function reportView(force = false) {
+  const view = selected + (playing ? games.length : 0);
+  if (!force && view === lastView) return;
+  send('view:' + view);
+  lastView = view;
+}
 function enter() {
   playing = true;
   armed = false;
@@ -395,6 +404,7 @@ function update(dt) {
     if (hold >= 1) leave();
     else if (!onTV || connected()) games[selected].world.update(dt, p);
   }
+  reportView();
   if (score !== sentScore) {
     pulse = 0.25;
     sentScore = score;

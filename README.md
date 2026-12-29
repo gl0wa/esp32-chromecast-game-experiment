@@ -77,6 +77,16 @@ The address along the bottom belongs to the Atom itself.
 Discovery lists available displays independently of app registration.
 Each device needs its own test registration for an unpublished receiver.
 
+## Atom display
+
+![TV picker, game selection and scores rendered using M5GFX with sample data](docs/atom-display.png)
+
+The Atom shows the highlighted game on the TV, then switches to its star
+count when you start playing. The colored strip shows the next action.
+L3 and R3 mean pressing the left or right stick. Pressing the display
+during a session stops Cast. The top bar shows Wi-Fi signal and battery
+voltage when the joystick reports a plausible reading.
+
 ## Register AtomCast
 
 1. Reserve the Atom's DHCP lease. Verify that http://ATOM_IP/health

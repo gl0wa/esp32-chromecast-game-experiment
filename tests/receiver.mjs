@@ -87,9 +87,11 @@ assert.equal(run('playing'),false);
 for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[5,0,1000],[4,-1000,0],[3,-1000,0]]) {
   move(x,y,0,40);
   assert.equal(run('selected'),i,'one move per stick tilt');
+  assert.equal(replies.findLast(msg=>msg.startsWith('view:')),'view:'+i);
   move();
   move(0,0,1,40);
   assert(run('playing'),'holding the entry press must not leave the game');
+  assert(replies.includes('view:'+(6+i)));
   move();
   move(0,0,3,40);
   assert(run('playing'),'transport chord must not leave the game');
@@ -105,6 +107,7 @@ for (const [i,x,y] of [[0,0,0],[1,1000,0],[2,1000,0],[5,0,1000],[4,-1000,0],[3,-
   assert(replies.includes('score:'+points));
   move(0,0,1,36);
   assert(!run('playing'));
+  assert.equal(replies.findLast(msg=>msg.startsWith('view:')),'view:'+i);
   assert.equal(run('games[selected].points'),run('score'));
   move();
 }
