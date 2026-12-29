@@ -3,160 +3,213 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'"
-    />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'" />
     <meta name="referrer" content="no-referrer" />
-    <title>AtomCast · Playroom installer</title>
+    <meta name="description" content="Turn an ESP32-S3 into a standalone game console for your Google Cast TV. Choose hardware, install AtomCast and configure it over USB." />
+    <title>AtomCast · A tiny game console for Google Cast</title>
+    <link rel="icon" href="./cast.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./main.js"></script>
   </head>
   <body>
     <header>
-      <nav>
-        <strong
-          ><svg
-            width="35"
-            height="28"
-            viewBox="0 0 35 28"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            aria-hidden="true"
-          >
-            <path d="M2 9V5Q2 2 5 2H30Q33 2 33 5V23Q33 26 30 26H20" />
-            <path
-              stroke="#d64626"
-              d="M1 13A14 14 0 0 1 15 27M1 19A8 8 0 0 1 9 27M1 25H3V27"
-            />
-          </svg>
-          AtomCast</strong
-        >
-        <a
-          href="https://github.com/gl0wa/esp32-chromecast-game-experiment"
-          target="_blank"
-          rel="noopener"
-          >Project on GitHub ↗</a
-        >
+      <nav class="wrap">
+        <a class="brand" href="#top"><img src="./cast.svg" width="38" height="34" alt="" />AtomCast</a>
+        <a href="#hardware">Hardware</a>
+        <a href="#setup">Setup</a>
+        <a href="#device">USB tools</a>
+        <a class="github" href="https://github.com/gl0wa/esp32-chromecast-game-experiment" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
     </header>
-    <section class="sky">
-      <div class="hero">
-        <div>
-          <small>Playroom &nbsp; / &nbsp; M5Stack AtomS3</small>
-          <h1>Ready to play?</h1>
-          <p>
-            Play six games on your Cast TV with an AtomS3 and original Atom JoyStick.
-            Fly a plane, rescue sea creatures or bake a cake.
-          </p>
-        </div>
-        <img src="./plane.svg" alt="" />
-      </div>
-    </section>
     <main>
-      <p id="unsupported" role="alert" hidden>
-        Web Serial is unavailable. Open this page over HTTPS in desktop Chrome
-        or Edge to connect.
-      </p>
-      <article>
-        <h2><span>1</span> Install firmware</h2>
-        <p>
-          Use desktop Chrome or Edge. Connect the AtomS3 with a USB data cable
-          and close any serial monitors.
-        </p>
-        <p>
-          Back up anything you need first. Installation replaces the firmware
-          and may erase settings.
-        </p>
-        <button id="install">Install AtomCast</button>
-        <p role="status" id="install-status"></p>
+      <section class="sky" id="top">
+        <div class="wrap hero">
+          <div>
+            <small>ESP32-S3 &nbsp; / &nbsp; Google Cast</small>
+            <h1>Tiny console.<br />Big screen.</h1>
+            <p>Play eight games on your Cast TV. AtomCast stores the games on your board and launches them over Wi-Fi. You only need a computer for setup.</p>
+            <div class="actions">
+              <a class="button primary" href="#hardware">Choose your board <span aria-hidden="true">↓</span></a>
+              <a href="#device">Already installed?</a>
+            </div>
+          </div>
+          <div class="art">
+            <img class="plane" src="./plane.svg" alt="" />
+            <div class="screen">
+              <img src="../docs/playroom.png" width="1280" height="720"
+                alt="The Playroom on TV with Little Airplane, Reef Rescue, Magic Garden, Tiny Builders, Moon Buggy, Cake Shop, Sky Valley 3D and Marble Run." />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="hardware" class="wrap section">
+        <h2>Choose your hardware</h2>
+        <p>Pick one firmware image. All four need 8 MB of flash and include the same eight games. Bluetooth Low Energy (BLE) support is experimental.</p>
+        <div class="choices" role="radiogroup" aria-label="Firmware image">
+          <label>
+            <input type="radio" name="profile" value="atoms3" />
+            <svg aria-hidden="true" viewBox="0 0 160 86"><use href="./hardware.svg#wired" /></svg>
+            <small>Wired solo</small>
+            <strong>AtomS3 + JoyStick</strong>
+            <span>Use the AtomS3 display to pick a TV and the original Atom JoyStick to play. One player, no Bluetooth.</span>
+          </label>
+          <label>
+            <input type="radio" name="profile" value="atoms3-ble" />
+            <svg aria-hidden="true" viewBox="0 0 160 86"><use href="./hardware.svg#coop" /></svg>
+            <small>BLE co-op</small>
+            <strong>AtomS3 + JoyStick</strong>
+            <span>Player 1 uses the original JoyStick. Pair a BLE gamepad for Player 2 in Reef Rescue. Other games stay solo.</span>
+          </label>
+          <label>
+            <input type="radio" name="profile" value="headless" />
+            <svg aria-hidden="true" viewBox="0 0 160 86"><use href="./hardware.svg#lite" /></svg>
+            <small>Headless · BLE</small>
+            <strong>AtomS3 Lite or AtomS3</strong>
+            <span>No JoyStick or display needed. Pair one BLE gamepad for Player 1 and choose your TV over USB.</span>
+          </label>
+          <label>
+            <input type="radio" name="profile" value="devkit" />
+            <svg aria-hidden="true" viewBox="0 0 160 86"><use href="./hardware.svg#devkit" /></svg>
+            <small>Headless · BLE</small>
+            <strong>ESP32-S3-DevKitC-1</strong>
+            <span>Espressif N8 with 8 MB flash and native USB only. One BLE gamepad for Player 1. Choose your TV over USB.</span>
+          </label>
+        </div>
+        <p class="note"><b>Check the model.</b> The original Atom JoyStick is a carrier and needs an AtomS3 module. The older Atom Lite (ESP32) and Bluetooth Classic controllers are unsupported.</p>
         <details>
-          <summary>Port missing or install failed?</summary>
-          <p>
-            Try a different USB cable. For download mode, hold the side reset
-            button until the green light appears, release it and select the new
-            USB port. After flashing, tap reset if needed.
-          </p>
+          <summary id="controllers">Which BLE controllers work?</summary>
+          <ul>
+            <li><b>Xbox Wireless</b> models 1914, 1708 and Elite Series 2 (1797) with BLE firmware v5 or later. Hold Pair until the Xbox logo flashes rapidly.</li>
+            <li><b>Stadia</b> with Bluetooth mode firmware. Hold Y + Stadia until the light flashes orange.</li>
+            <li><b>Generic BLE HID</b> gamepads and joysticks with a standard input report. Use the controller’s BLE pairing mode. Button layouts and compatibility vary.</li>
+          </ul>
         </details>
-      </article>
-      <article>
-        <h2><span>2</span> Configure Wi-Fi</h2>
-        <p>
-          Already installed? Start here. Use a trusted 2.4 GHz network on the
-          same LAN as your TV.
-        </p>
-        <form
-          id="settings"
-          autocomplete="off"
-          spellcheck="false"
-          autocapitalize="off"
-        >
-          <label for="ssid">Network name <em>1–32 bytes</em></label>
-          <input id="ssid" required />
-          <label for="password"
-            >Password <em>8–63 bytes or blank for open Wi-Fi</em></label
-          >
-          <input id="password" type="password" autocomplete="new-password" />
-          <label for="appId"
-            >Cast application ID <em>Optional · 8 hex digits</em></label
-          >
-          <input id="appId" placeholder="Leave blank on first setup" />
-          <p class="hint">
-            Blank runs the Default Media Receiver diagnostic only. To play,
-            complete step 3.
-          </p>
-          <button>Save to AtomS3</button>
-          <p role="status" id="save-status"></p>
-          <p class="hint">
-            Sent over USB and saved on the AtomS3. This page doesn’t store your
-            credentials.
-          </p>
-        </form>
-      </article>
-      <article class="cast">
-        <h2><span>3</span> Register your TV and game</h2>
-        <p>
-          After reboot, read the Atom’s address on its display or check it over
-          USB. Reserve this address in your router so the game URL stays valid.
-        </p>
-        <button id="address">Check address</button>
-        <p role="status" id="address-status"></p>
-        <ol>
-          <li>
-            In the
-            <a
-              href="https://cast.google.com/publish"
-              target="_blank"
-              rel="noopener"
-              >Cast SDK Developer Console ↗</a
-            >, create your own <b>Custom Receiver</b>. Keep it unpublished. Use
-            this URL with the Atom’s numeric address
-            <code
-              >http://<span id="ip">ATOM_IP</span>/receiver.html?cast=1</code
-            >
-          </li>
-          <li>
-            Register the TV under Cast devices with its Cast serial number. For
-            Android TV use the software Cast serial. Follow
-            <a
-              href="https://developers.google.com/cast/docs/registration"
-              target="_blank"
-              rel="noopener"
-              >Google’s test device instructions ↗</a
-            >
-            for usage statistics. Allow 15 minutes, check for
-            <b>Ready for Testing</b> and power-cycle the TV or streamer.
-          </li>
-          <li>
-            Enter Wi-Fi details again in step 2, add the new application ID and
-            save. Keep internet access on and client isolation off. Center the
-            sticks at startup, select the TV with the left stick and press the
-            display to fly.
-          </li>
-        </ol>
-      </article>
-      <p class="hint"><a href="./firmware.sha256">Firmware SHA-256</a> · <a href="./licenses.txt">Licenses</a></p>
+      </section>
+
+      <div class="workspace">
+        <section id="setup" class="wrap section">
+          <h2>Set up AtomCast</h2>
+          <p>Use desktop Chrome or Edge with a USB data cable. Close serial monitors and select the board’s USB port for each action. To play, you’ll also register an unpublished receiver with Google Cast.</p>
+          <p id="unsupported" role="alert" hidden>Web Serial is unavailable. Open this page over HTTPS in desktop Chrome or Edge to use USB tools.</p>
+          <article>
+            <div>
+              <h3><span>1</span> Install firmware</h3>
+              <p>Back up your board first. Installation replaces the firmware and may erase settings. Keep USB connected until it finishes.</p>
+              <p class="hint">Already installed? Go to <a href="#network">Wi-Fi</a> or <a href="#device">USB tools</a>.</p>
+            </div>
+            <div>
+              <p class="selection" id="selection"><a href="#hardware">Choose your firmware image</a> first.</p>
+              <button id="install" class="primary" disabled>Install AtomCast</button>
+              <p role="status" id="install-status"></p>
+              <details>
+                <summary>Port missing or install failed?</summary>
+                <p>Try a different USB data cable. Enter download mode and select the new USB port. After flashing, tap reset if needed.</p>
+                <p><b>AtomS3 / Lite</b> — Hold the side reset button until the green light appears, then release.</p>
+                <p><b>DevKitC-1</b> — Use the native USB connector marked USB, away from the USB-to-UART port. Hold BOOT, tap RESET and release BOOT.</p>
+              </details>
+            </div>
+          </article>
+          <article id="network">
+            <div>
+              <h3><span>2</span> Connect to Wi-Fi</h3>
+              <p>Use a trusted 2.4 GHz network on the same LAN as your TV. Keep internet access on for Google Cast and client isolation off.</p>
+              <p>On first setup, leave the ID blank to run the Default Media Receiver diagnostic. To play, return here after registration and save again with your app ID.</p>
+              <p class="hint">Credentials go directly over USB. This page doesn’t store them. The board saves them unencrypted.</p>
+            </div>
+            <form id="settings" autocomplete="off" spellcheck="false" autocapitalize="off">
+              <label for="ssid">Network name <em>1–32 bytes</em></label>
+              <input id="ssid" required />
+              <label for="password">Password <em>8–63 bytes or blank for open Wi-Fi</em></label>
+              <input id="password" type="password" autocomplete="new-password" />
+              <label for="appId">Cast application ID <em>8 hex digits</em></label>
+              <input id="appId" placeholder="Leave blank on first setup" />
+              <button>Save to board</button>
+              <p role="status" id="save-status"></p>
+            </form>
+          </article>
+          <article>
+            <div>
+              <h3><span>3</span> Register with Cast</h3>
+              <p>After reboot, check the board’s IP address. Reserve it in your router so the receiver URL stays valid.</p>
+              <button id="address">Check address</button>
+              <p role="status" id="address-status"></p>
+              <code>http://<span id="ip">BOARD_IP</span>/receiver.html?cast=1</code>
+            </div>
+            <ol>
+              <li>In the <a href="https://cast.google.com/publish" target="_blank" rel="noopener">Cast SDK Developer Console ↗</a>, create a <b>Custom Receiver</b>. Enter the URL shown here with your board’s numeric IP. Keep the receiver unpublished.</li>
+              <li>Register each TV under Cast devices using its Cast serial number. For Android TV use the software Cast serial. Follow <a href="https://developers.google.com/cast/docs/registration" target="_blank" rel="noopener">Google’s test device instructions ↗</a> for usage statistics. Wait 15 minutes, check for <b>Ready for Testing</b> and power-cycle the TV or streamer.</li>
+              <li><a href="#network">Save Wi-Fi again</a> with the new application ID. No need to reflash.</li>
+            </ol>
+          </article>
+        </section>
+
+        <section id="device" class="wrap section">
+          <h2>USB tools</h2>
+          <p>Read the installed firmware, choose a TV or pair a controller without a display. Use the same board for each action. Older builds still support <a href="#network">Wi-Fi and address checks</a>.</p>
+          <article>
+            <div>
+              <h3>Device details</h3>
+              <p>Read again to refresh the last reported state.</p>
+              <dl>
+                <dt>Firmware</dt><dd id="firmware">—</dd>
+                <dt>Wi-Fi IP</dt><dd id="wifi">—</dd>
+                <dt>Saved TV</dt><dd id="saved-tv">—</dd>
+                <dt>Gamepad</dt><dd id="pad">—</dd>
+                <dt>OTA key</dt><dd id="ota-state">—</dd>
+              </dl>
+              <button id="info">Read device</button>
+              <p role="status" id="info-status"></p>
+            </div>
+            <div>
+              <h3>Choose a Cast TV</h3>
+              <p>Stop play first. If there are multiple TVs, scan and save one before playing headless. The board remembers the Cast ID even when the TV’s IP changes.</p>
+              <button id="scan">Scan for TVs</button>
+              <p role="status" id="scan-status"></p>
+              <label for="tvs">Available displays</label>
+              <select id="tvs" disabled><option value="">Scan to find TVs</option></select>
+              <button id="tv" disabled>Save TV</button>
+              <p role="status" id="tv-status"></p>
+            </div>
+          </article>
+          <article>
+            <div>
+              <h3>Pair a BLE gamepad</h3>
+              <p>Use BLE co-op or headless firmware. Put one <a href="#controllers">compatible gamepad</a> in pairing mode, open pairing and move a stick or press the D-pad. Then read the device to check pairing. On headless AtomS3 and Lite you can also hold the front button for two seconds to pair.</p>
+              <button id="pair">Open pairing for 30 seconds</button>
+              <p role="status" id="pair-status"></p>
+            </div>
+            <div>
+              <h3>Start playing</h3>
+              <p><b>Headless</b> — Press A or click the left stick to launch. Press again to confirm replacing an active Cast session. B stops the session. On AtomS3 or Lite, a short press of the front button also launches, confirms or stops play.</p>
+              <p><b>JoyStick</b> — Center the sticks at startup. Choose a TV with the left stick and press the display to launch. Press the display during play to stop.</p>
+            </div>
+          </article>
+          <details class="ota">
+            <summary>Optional · Set up over-the-air updates</summary>
+            <p>Use USB to save an OTA key. The board stores it unencrypted. For future updates on a trusted LAN, stop play, build the same profile, run <b>scripts/upload_ota.py</b> and enter the key at its private prompt. See the <a href="https://github.com/gl0wa/esp32-chromecast-game-experiment#update-over-wi-fi" target="_blank" rel="noopener">project instructions ↗</a>.</p>
+            <form id="ota-form" autocomplete="off" spellcheck="false" autocapitalize="off">
+              <label for="ota-key">OTA key <em>32 hexadecimal characters</em></label>
+              <input id="ota-key" type="password" autocomplete="off" required pattern="[a-fA-F0-9]{32}" />
+              <p class="hint">Paste your own key or generate one and copy it to your password manager before saving. Clear the clipboard afterward. Saving replaces any previous key on the board.</p>
+              <div class="actions">
+                <button type="button" class="secondary" id="generate">Generate key</button>
+                <button type="button" class="secondary" id="copy">Copy key</button>
+                <button>Save key over USB</button>
+              </div>
+              <p role="status" id="ota-status"></p>
+            </form>
+          </details>
+        </section>
+      </div>
     </main>
+    <footer class="wrap">
+      <b>AtomCast</b>
+      <a id="checksum" href="./firmware.sha256">Wired solo SHA-256</a>
+      <a href="./licenses.txt">Licenses</a>
+      <a href="https://github.com/gl0wa/esp32-chromecast-game-experiment">GitHub ↗</a>
+      <a href="https://github.com/gl0wa/esp32-chromecast-game-experiment/blob/main/SECURITY.md">Security ↗</a>
+    </footer>
   </body>
 </html>
